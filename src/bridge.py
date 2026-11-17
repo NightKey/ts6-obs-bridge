@@ -137,6 +137,7 @@ class Bridge:
             get_groups_callback=self.get_groups,
             set_group_callback=self.set_group,
             get_current_group_callback=self.get_current_group,
+            create_new_group_callback=self.create_new_group,
             version=self.version,
             host=self.settings.host,
             port=self.settings.port
@@ -316,6 +317,16 @@ class Bridge:
             time.sleep(.05)
         self.logger.trace(f"Setting state to {target_state}")
         await self.obs_connector.set_user_to(user, target_state)
+
+    @async_log_wrapped
+    async def create_new_group(self, target_user: str, group_name: str) -> None:
+        self.logger.info(f"Creating new group for {target_user}")
+        await self.obs_connector.request_copy(target_user=target_user, new_group_name=group_name)
+        while self.obs_connector.copy_request.is_set:
+            await sleep(0.3)
+        self.logger.debug(f"New group {'successfully created' if self.obs_connector.copy_request.last_result else 'creation failed'}")
+        if not self.obs_connector.copy_request.last_result:
+            raise Exception(f"Could not create new group {group_name} for {target_user}") if self.obs_connector.copy_request.last_thrown is None else self.obs_connector.copy_request.last_thrown
 
     def stop_all(self) -> None:
         self.stop_event.set()

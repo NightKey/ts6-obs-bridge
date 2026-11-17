@@ -1,3 +1,4 @@
+from .CopyEvent import CopyEvent
 from .OBSException import OBSException
 from .OpCode import OpCode
 from .RequestType import RequestType

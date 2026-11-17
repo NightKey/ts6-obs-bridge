@@ -23,11 +23,47 @@
             <div class="after-controls">
                 <label for="group-select">Current Group</label>
                 <select id="group-select"></select>
+                <button id="newGroup" class="btn btn-secondary btn-new" title="Create a new group">+</button>
             </div>
         </div>
         <ul class="user-list" id="sceneList">
             <div class="empty-state">Connecting to OBS backend data source...</div>
         </ul>
+    </div>
+
+    <div id="groupPopup" class="popup-container hidden" role="dialog"
+         aria-modal="true" aria-labelledby="groupPopupTitle" aria-hidden="true">
+        <div class="popup-content">
+            <div class="popup-header">
+                <h3 id="groupPopupTitle" class="popup-title">New Group</h3>
+            </div>
+            <div class="form-group">
+                <label for="groupNameInput">Group name</label>
+                <input type="text" id="groupNameInput" class="form-input"
+                       maxlength="50" autocomplete="off" placeholder="Enter a group name">
+            </div>
+            <div class="connection-actions">
+                <button id="groupPopupOk" class="btn btn-primary" type="button">Ok</button>
+                <button id="groupPopupCancel" class="btn btn-secondary" type="button">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="errorPopup" class="error-popup-container">
+        <div class="error-popup-content">
+            <div class="error-popup-header">
+                <svg class="error-icon" viewBox="0 0 24 24" width="20" height="20">
+                    <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                </svg>
+                <div class="error-icon-title">
+                    <h3 id="errorPopupTitle">Error</h3>
+                </div>
+                <button type="button" id="btnCloseError" class="error-close-btn" aria-label="Close warning">&times;</button>
+            </div>
+            <div class="error-popup-body">
+                <p id="errorMessage">An unexpected error occurred while communicating with the server.</p>
+            </div>
+        </div>
     </div>
 
     <script src="/static/obs_updater.js" defer></script>

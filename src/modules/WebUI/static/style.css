@@ -275,7 +275,7 @@ span {
 }
 
 .btn-secondary {
-    background-color: rgba(90, 101, 133, 0.2);
+    background-color: var(--color-main-dark);
     color: var(--color-sec-light);
     border-color: rgba(165, 201, 226, 0.2);
     flex: 1;
@@ -283,7 +283,7 @@ span {
 }
 
 .btn-secondary:hover {
-    background-color: rgba(90, 101, 133, 0.4);
+    filter: brightness(85%);
     color: #ffffff;
 }
 
@@ -295,6 +295,16 @@ span {
 .btn-danger:hover {
     filter: brightness(1.2);
     transform: translateY(-1px);
+}
+
+.btn-new {
+    margin-left: 0.5em;
+    width: 1em;
+    text-align: left;
+    flex: unset;
+    min-width: 0;
+    justify-content: center;
+    display: flex;
 }
 
 /* Error Popup Core Styles */
@@ -1099,4 +1109,40 @@ select[size]:not([size="1"]) option {
     border-radius: var(--cross-width);
     transform: translate(-50%, -50%) rotate(45deg);
     pointer-events: none;
+}
+
+.popup-container {
+    position: absolute;
+    top: 30px;
+    left: 43%;
+    z-index: 1000;
+    width: calc(100% - 48px);
+    max-width: 400px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+}
+
+.popup-content {
+    background-color: var(--color-main-dark);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+}
+
+.popup-header {
+    margin-bottom: 0.75rem;
+}
+
+.popup-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--color-sec-light);
+}
+
+.popup-content .connection-actions {
+    margin-top: 0.75rem;
+}
+
+.form-input.input-invalid {
+    border-color: var(--status-red);
 }

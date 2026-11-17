@@ -97,3 +97,22 @@ The inactive marker will change, when the user connects to your room on Team Spe
 The `queue` shows how many requests are waiting to be red by the connector for diagnostics porpoises.
 
 The reload button will re-initialize the OBS connection, re-loading all available scenes.
+
+### New group
+For having different groups for users, you can click on the "+" button next to the group selector to add a new group.
+
+![obs_new_group](resources/obs_new_group.png)
+
+If a user does not have a group, a crossed icon will be shown.
+
+![obs_only_default](resources/obs_only_default.png)
+
+By clicking on it, we can create a new group for them with the selected group name.
+The group will be visible in OBS with the "default" group's images.
+
+![obs_new_group_added](resources/obs_new_group_added.png)
+
+> [!INFO]
+> The creation of a new group always uses the default group as a starting point
+
+On an error during copying the default scene items, the error will be shown and the potentially created bad copies will be deleted automatically.

@@ -9,7 +9,7 @@ open_calls = {}
 
 def async_wrapped(func):
     """
-    Times the provided async function's runtime.
+    Times the provided async function's runtime and keeps tab on open async calls.
     """
     @wraps(func)
     async def async_timed_wrapper(self: BaseConnector, *args, **kwargs):
