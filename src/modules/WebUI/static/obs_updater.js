@@ -9,20 +9,9 @@ const pollInterval = 500;
 let currentSelectedGroup = "default";
 let reFetchGroups = false;
 
-async function apiFetch(url, params = {}, doThrow = true) {
-    const response = await fetch(url, params);
-    if (!response.ok) {
-        if (doThrow) throw response;
-        else return null;
-    }
-
-    // Unpack the new response object layout
-    return await response.json();
-}
-
 async function fetchObsData() {
     try {
-        const data = await apiFetch(scenes);
+        const data = await apiFetch(scenes, {}, 'throw');
 
         updateMessageQueue(data.message_queue);
         setSyncIndicator(data.connected);
@@ -54,9 +43,9 @@ async function fetchGroups() {
         const selector = document.getElementById('group-select');
         if (!selector) return;
         selector.innerHTML = '';
-        const selectedGroup = await apiFetch(currentGroup);
+        const selectedGroup = await apiFetch(currentGroup, {}, 'throw');
         currentSelectedGroup = selectedGroup.group;
-        const data = await apiFetch(groups);
+        const data = await apiFetch(groups, {}, 'throw');
         data.forEach((group) => {
             const element = document.createElement("option");
             element.value = group;
@@ -175,7 +164,7 @@ async function reinitializeObs() {
         reinitBtn.disabled = true;
         reinitBtn.classList.add('spinning');
 
-        const result = await apiFetch(reinitEndpoint, { method: 'POST' }, false);
+        const result = await apiFetch(reinitEndpoint, { method: 'POST' }, 'silent');
         if (result === null) return;
 
         // Immediately update data loop seamlessly for the user
@@ -193,7 +182,7 @@ async function reinitializeObs() {
 async function setGroup() {
     const element = document.getElementById('group-select');
     try {
-        await apiFetch(group, { method: 'POST', body: JSON.stringify({'value': element.value }) });
+        await apiFetch(group, { method: 'POST', body: JSON.stringify({'value': element.value }) }, 'throw');
     } catch (e) {
         console.error(`Failed to set group to ${element.value}`, e.message);
     } finally {
@@ -206,7 +195,7 @@ async function createGroup(scene_name) {
     if (!selectedGroup) return;
 
     try {
-        await apiFetch(createGroupEndpoint, { method: 'POST', body: JSON.stringify({"target_user": scene_name, "group": selectedGroup}) });
+        await apiFetch(createGroupEndpoint, { method: 'POST', body: JSON.stringify({"target_user": scene_name, "group": selectedGroup}) }, 'throw');
     } catch (response) {
         let errorMessage = response.statusText;
         if (response.status === 500) {

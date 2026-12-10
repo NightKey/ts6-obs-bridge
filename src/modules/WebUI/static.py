@@ -1,6 +1,7 @@
 style = "PATH|./static/style.css"
 script = "PATH|./static/script.js"
 teamspeak_updater = "PATH|./static/teamspeak_updater.js"
+api = "PATH|./static/api.js"
 obs_updater = "PATH|./static/obs_updater.js"
 webui_script = "PATH|./static/webui.js"
 teamspeak = "PATH|./static/teamspeak.html"

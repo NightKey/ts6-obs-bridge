@@ -1,5 +1,4 @@
 import asyncio
-import uuid
 from asyncio import timeout, Queue, create_task, Event, Task, Lock, sleep
 import base64
 import hashlib
@@ -11,7 +10,7 @@ from json import loads, dumps
 from time import time
 import random
 
-from . import OpCode, SceneItem, Request, RequestType, OBSException, CopyEvent
+from . import OpCode, SceneItem, Request, RequestType, OBSException, CopyEvent, CreateEvent
 from .. import UserStatus, BaseConnector, async_wrapped, OBSSettings
 
 
@@ -39,6 +38,8 @@ class OBSConnector(BaseConnector):
     stopped: Event = Event()
     failed: bool = False
     copy_request: CopyEvent = CopyEvent()
+    create_event: CreateEvent = CreateEvent()
+    scene_item_name_list = [f"$USERNAME-muted", f"$USERNAME-quiet", f"$USERNAME-speaking", f"$USERNAME-quiet-blinking", f"$USERNAME-speaking-blinking", f"$USERNAME-startSpeaking", f"$USERNAME-stopSpeaking"]
 
     @property
     def request_id(self) -> str:
@@ -88,6 +89,12 @@ class OBSConnector(BaseConnector):
                     self.copy_request.clear(result)
                 except Exception as ex:
                     self.copy_request.fail(ex)
+            if self.create_event.is_set:
+                try:
+                    await self.create_new_scene()
+                    self.create_event.clear()
+                except Exception as ex:
+                    self.create_event.fail(ex)
             await asyncio.sleep(0.5)
         await self.snapshot_current_state()
         if not self.failed: await self.set_all_user_to(UserStatus.Left)
@@ -480,8 +487,109 @@ class OBSConnector(BaseConnector):
         delete_result = await self.get_message(OpCode.RequestBatchResponse)
         delete_result_evaluation = self.evaluate_batch_result(delete_result)
         if len(delete_result_evaluation) > 0:
-            new_exception = Exception(f"Delete scenes failed: {list(delete_result_evaluation.values())[0]}")
+            new_exception = OBSException(f"Delete scenes failed: {list(delete_result_evaluation.values())[0]}")
             raise new_exception from exception if exception is not None else new_exception
+
+    async def request_new_scene_for(self, user_name: str) -> None:
+        """
+        Creates a request for a new scene creation for a user.
+        :param user_name: The target user's name
+        """
+        while self.create_event.is_set:
+            await sleep(0.1)
+        self.create_event.set(user_name)
+
+    async def create_new_scene(self) -> None:
+        """
+        Creates a new scene with for the user and saves it.
+        :param user_name: The name of the user
+        """
+        new_scene_name = f"ts6-obs-{self.create_event.target_user}"
+        self.logger.info(f"Creating new scene {new_scene_name} for user {self.create_event.target_user}")
+        new_scene_request = Request(
+            requestType=RequestType.CreateScene,
+            requestId=self.request_id,
+            requestData={"sceneName": new_scene_name}
+        ).to_request_dict()
+        await self.send(new_scene_request, OpCode.Request)
+        new_scene_request_response = await self.get_message(OpCode.RequestResponse)
+        self.logger.debug(f"Scene response: {new_scene_request_response}")
+        if not new_scene_request_response["d"]["requestStatus"]["result"]:
+            self.logger.warning(new_scene_request_response["d"]["requestStatus"]["comment"])
+            raise OBSException("Failed to create new scene")
+
+        self.logger.trace("Getting scene id for scene")
+        scene_request = Request(RequestType.GetSceneList, self.request_id).to_request_dict()
+        self.logger.debug("Getting all available scenes")
+        await self.send(scene_request, OpCode.Request)
+        scene_request_response = await self.get_message(required_op_code=OpCode.RequestResponse)
+        self.logger.trace(f"Scene bulk request response: {scene_request_response}")
+        if not scene_request_response['d']["requestStatus"]["result"]:
+            raise OBSException("Failed to get scene list.")
+
+        new_scene_item: SceneItem | None = None
+        for item in scene_request_response['d']["responseData"]['scenes']:
+            if item["sceneName"] != new_scene_name:
+                continue
+            new_scene_item = SceneItem(itemName=item["sceneName"], actual_name=item["sceneName"], itemId=item["sceneIndex"], enabled=True)
+            break
+
+        if new_scene_item is None:
+            self.logger.warning(f"Failed to get scene item {new_scene_name}. Re-init OBS to see the results.")
+
+        create_input_requests_id_name_map = {}
+        create_input_requests = []
+        for default_name in self.scene_item_name_list:
+            temp_request_id = self.request_id
+            temp_name = default_name.replace("$USERNAME", self.create_event.target_user)
+            request = Request(
+                requestType=RequestType.CreateInput,
+                requestId=temp_request_id,
+                requestData={
+                    "sceneName": new_scene_name,
+                    "inputName": temp_name,
+                    "inputKind": "image_source"
+                }
+            ).to_request_dict()
+            create_input_requests_id_name_map[temp_request_id] = temp_name
+            create_input_requests.append(request)
+        self.logger.debug("Created create input requests")
+
+        create_input_batch_request = {
+            "requestId": self.request_id,
+            "executionType": 2,
+            "requests": create_input_requests
+        }
+
+        await self.send(create_input_batch_request, OpCode.RequestBatch)
+        create_input_response = await self.get_message(OpCode.RequestBatchResponse)
+        create_input_response_evaluation = self.evaluate_batch_result(create_input_response)
+        if len(create_input_response_evaluation) > 0:
+            self.logger.warning(f"Failed to create input batch: {list(create_input_response_evaluation.values())[0]}")
+            raise OBSException(f"Create input failed")
+        self.logger.info(f"New scene with default items created for user {self.create_event.target_user}")
+
+        reformed_data = []
+        for response in create_input_response["d"]["results"]:
+            name = create_input_requests_id_name_map[response["requestId"]]
+            _id = response["responseData"]["sceneItemId"]
+            reformed_data.append({
+                "sourceName": name,
+                "sceneItemId": _id
+            })
+
+        if new_scene_item is not None:
+            self.user_scenes[self.create_event.target_user] = new_scene_item
+            requests = self.parse_scene_data(new_scene_item, self.create_event.target_user, reformed_data)
+
+            if len(requests) == 0: return
+            batch_request = {
+                "requestId": self.request_id,
+                "executionType": 2,
+                "requests": requests
+            }
+            await self.send(batch_request, OpCode.RequestBatch)
+            await self.get_message(OpCode.RequestBatchResponse)
 
     async def duplicate_scene_items(self, scene_name: str, selected_user_scene_items: dict[UserStatus, SceneItem]) -> Dict[str, Tuple[int, str]]:
         """
@@ -504,7 +612,7 @@ class OBSConnector(BaseConnector):
         get_input_settings_response = await self.get_message(OpCode.RequestBatchResponse)
         get_input_settings_response_evaluation = self.evaluate_batch_result(get_input_settings_response)
         if len(get_input_settings_response_evaluation) > 0:
-            raise Exception(f"Get input settings failed: {list(get_input_settings_response_evaluation.values())[0]}")
+            raise OBSException(f"Get input settings failed: {list(get_input_settings_response_evaluation.values())[0]}")
 
         create_input_requests = []
         create_input_id_name_map = {}
@@ -541,7 +649,7 @@ class OBSConnector(BaseConnector):
         create_input_response = await self.get_message(OpCode.RequestBatchResponse)
         create_input_response_evaluation = self.evaluate_batch_result(create_input_response)
         if len(create_input_response_evaluation) > 0:
-            raise Exception(f"Create input failed: {list(create_input_response_evaluation.values())[0]}")
+            raise OBSException(f"Create input failed: {list(create_input_response_evaluation.values())[0]}")
 
         result = {}
         for data in create_input_response["d"]["results"]:
@@ -596,7 +704,7 @@ class OBSConnector(BaseConnector):
         get_scene_transformation_response = await self.get_message(OpCode.RequestBatchResponse)
         get_scene_transformation_response_evaluation = self.evaluate_batch_result(get_scene_transformation_response)
         if len(get_scene_transformation_response_evaluation) > 0:
-            raise Exception(
+            raise OBSException(
                 f"Get scene transformation failed: {list(get_scene_transformation_response_evaluation.values())[0]}")
 
         self.logger.debug("Preparing Set scene item transform requests")
@@ -626,7 +734,7 @@ class OBSConnector(BaseConnector):
         set_scene_transformation_response_evaluation = self.evaluate_batch_result(set_scene_transformation_response)
         # https://github.com/obsproject/obs-websocket/pull/1367 - as long as this is not merged, this feature will not work properly
         if len(set_scene_transformation_response_evaluation) > 0:
-            raise Exception(f"Failed applying scene item transformation requests: {list(set_scene_transformation_response_evaluation.values())[0]}")
+            raise OBSException(f"Failed applying scene item transformation requests: {list(set_scene_transformation_response_evaluation.values())[0]}")
 
     def prepare_get_scene_transformation_request(self, scene_item_container: Dict[UserStatus, SceneItem], scene_name: str) -> Tuple[List[Dict[str, Any]], Dict[str, str]]:
         """

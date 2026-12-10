@@ -32,6 +32,8 @@ class WebUI:
     get_current_group_callback: Callable[..., str]
     set_group_callback: Callable[[str], None]
     create_new_group_callback: Callable[[str, str], Coroutine[Any, Any, None]]
+    ts_re_init_callback: Callable[..., Coroutine[Any, Any, None]]
+    new_scene_callback: Callable[[str], Coroutine[Any, Any, None]]
     version: str
 
 
@@ -58,6 +60,8 @@ class WebUI:
             set_group_callback: Callable[[str], None],
             get_current_group_callback: Callable[..., str],
             create_new_group_callback: Callable[[str, str], Coroutine[Any, Any, None]],
+            ts_re_init_callback: Callable[..., Coroutine[Any, Any, None]],
+            new_scene_callback: Callable[[str], Coroutine[Any, Any, None]],
             version: str,
             host: str,
             port: int
@@ -83,6 +87,8 @@ class WebUI:
         self.set_group_callback = set_group_callback
         self.get_current_group_callback = get_current_group_callback
         self.create_new_group_callback = create_new_group_callback
+        self.ts_re_init_callback = ts_re_init_callback
+        self.new_scene_callback = new_scene_callback
         self.server = HTMLServer(host=host, port=port, root_path=path.dirname(__file__), logger=logger, title="Stream Control Panel", forward_exception_message=True)
         self.version = version
         # Main page
@@ -101,13 +107,15 @@ class WebUI:
         self.server.add_url_rule("/stop_all", self.stop_all, Protocol.Post)
         # Teamspeak
         self.server.add_url_rule("/teamspeak", self.teamspeak)
-        self.server.add_url_rule("/get_teamspeak_user_map", self.ts_user_map)
+        self.server.add_url_rule("/teamspeak_user_map", self.ts_user_map, disable_cache=True)
+        self.server.add_url_rule("/teamspeak_re_init", self.ts_re_init, Protocol.Post)
+        self.server.add_url_rule("/new_scene", self.new_scene, Protocol.Post)
         # OBS
         self.server.add_url_rule("/obs", self.obs)
-        self.server.add_url_rule("/current_group", self.get_current_group)
-        self.server.add_url_rule("/groups", self.get_groups)
+        self.server.add_url_rule("/current_group", self.get_current_group, disable_cache=True)
+        self.server.add_url_rule("/groups", self.get_groups, disable_cache=True)
         self.server.add_url_rule("/group", self.set_group, Protocol.Post)
-        self.server.add_url_rule("/obs_scenes", self.obs_scene_map)
+        self.server.add_url_rule("/obs_scenes", self.obs_scene_map, disable_cache=True)
         self.server.add_url_rule("/reinit_obs", self.re_init_obs, Protocol.Post)
         self.server.add_url_rule("/create_group", self.create_new_group, Protocol.Post)
         # WebUI
@@ -132,6 +140,9 @@ class WebUI:
 
     def ts_user_map(self, _) -> str:
         return dumps(self.ts_user_map_callback())
+
+    async def ts_re_init(self, _) -> None:
+        await self.ts_re_init_callback()
 
     def obs_scene_map(self, _) -> str:
         return dumps(self.obs_scene_map_callback())
@@ -202,6 +213,10 @@ class WebUI:
     async def save_webui(self, url_data: UrlData) -> None:
         data = loads(url_data.data.decode())
         await self.change_webui_settings_callback(data["host"], data["port"])
+
+    async def new_scene(self, url_data: UrlData) -> None:
+        name = loads(url_data.data.decode())["value"]
+        await self.new_scene_callback(name)
 
     def close(self):
         self.server.stop()

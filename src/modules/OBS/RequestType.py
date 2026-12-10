@@ -10,3 +10,4 @@ class RequestType(Enum):
     RemoveSceneItem = "RemoveSceneItem"
     GetSceneItemTransform="GetSceneItemTransform"
     SetSceneItemTransform="SetSceneItemTransform"
+    CreateScene="CreateScene"

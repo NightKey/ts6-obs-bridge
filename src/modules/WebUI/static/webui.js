@@ -1,22 +1,3 @@
-// Helper function to handle fetch requests safely
-async function apiFetch(endpoint, options = {}) {
-    const response = await fetch(`${endpoint}`, options);
-    if (!response.ok) {
-        let errorMessage = response.statusText;
-        if (response.status === 500) {
-            errorMessage = await response.text();
-
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(errorMessage, 'text/html');
-
-            errorMessage = doc.body.lastChild.data;
-        }
-        showError(errorMessage, `API Error on [${endpoint}]`);
-        return null;
-    }
-    return await response.json();
-}
-
 // 1. On load: Fetch existing settings and populate the form
 async function loadSettings() {
     const data = await apiFetch('get_settings');
