@@ -1,214 +1,182 @@
-const scenes = '/obs_scenes';
-const reinitEndpoint = '/reinit_obs';
-const currentGroup = "/current_group"
-const groups = '/groups';
-const group = "/group";
-const createGroupEndpoint = "/create_group";
-const maxGroupNameLength = 30;
-const pollInterval = 500;
-let currentSelectedGroup = "default";
-let reFetchGroups = false;
+// OBS scene monitor page.
+
+const ENDPOINTS = {
+    scenes: '/obs_scenes',
+    reinit: '/reinit_obs',
+    currentGroup: '/current_group',
+    groups: '/groups',
+    setGroup: '/group',
+    createGroup: '/create_group'
+};
+const MAX_GROUP_NAME_LENGTH = 30;
+const POLL_INTERVAL_MS = 500;
+
+const GROUP_ICON = `
+    <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M5.75 2a.75.75 0 0 0-.75.75v11.5c0 1.24 1 2.25 2.25 2.25H9.5v3a2.5 2.5 0 1 0 5 0v-3h2.25c1.24 0 2.25-1 2.25-2.25V2.75a.75.75 0 0 0-.75-.75zm.75 9V3.5h6v1.75a.75.75 0 1 0 1.5 0V3.5h1v2.75a.75.75 0 1 0 1.5 0V3.5h1V11zm0 3.25V12.5h11v1.75c0 .41-.34.75-.75.75h-3a.75.75 0 0 0-.75.75v3.75a1 1 0 0 1-2 0v-3.75a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 1-.75-.75"/>
+    </svg>`;
+
+let currentSelectedGroup = 'default';
+let needsGroupRefresh = false;
+
+// Scenes whose "add to group" request is in flight (re-applied after every render)
+const pendingScenes = new Set();
+
+/* ---------- Data loading ---------- */
 
 async function fetchObsData() {
     try {
-        const data = await apiFetch(scenes, {}, 'throw');
+        const data = await apiFetch(ENDPOINTS.scenes, {}, 'throw');
 
         updateMessageQueue(data.message_queue);
-        setSyncIndicator(data.connected);
-        if (reFetchGroups) {
+        setLiveIndicator(data.connected ? 'connected' : 'disconnected');
+        if (needsGroupRefresh) {
             await fetchGroups();
-            reFetchGroups = false;
+            needsGroupRefresh = false;
         }
         renderScenes(data.scenes);
     } catch (response) {
-        console.error("Failed to fetch OBS data:", response.status);
-        reFetchGroups = true;
-        setSyncIndicator(false);
-        const syncIndicator = document.getElementById('live-indicator');
-        syncIndicator.classList.remove("connected", "disconnected")
-        syncIndicator.classList.add("failed")
-        let message = "Failed to load OBS scenes. Retrying..."
-        if (response.status === 503) {
-            message = response.statusText
-        }
-        document.getElementById('sceneList').innerHTML = `
-            <div class="empty-state">
-                ${message}
-            </div>`;
+        console.error('Failed to fetch OBS data:', response.status ?? response);
+        needsGroupRefresh = true;
+        setLiveIndicator('failed');
+        showEmptyState($('sceneList'), response.status === 503
+            ? response.statusText
+            : 'Failed to load OBS scenes. Retrying...');
     }
 }
 
 async function fetchGroups() {
+    const selector = $('group-select');
+    if (!selector) return;
+
     try {
-        const selector = document.getElementById('group-select');
-        if (!selector) return;
-        selector.innerHTML = '';
-        const selectedGroup = await apiFetch(currentGroup, {}, 'throw');
-        currentSelectedGroup = selectedGroup.group;
-        const data = await apiFetch(groups, {}, 'throw');
-        data.forEach((group) => {
-            const element = document.createElement("option");
-            element.value = group;
-            element.innerText = group;
-            element.selected = currentSelectedGroup === group;
-            selector.appendChild(element);
-        });
+        const selected = await apiFetch(ENDPOINTS.currentGroup, {}, 'throw');
+        const groupNames = await apiFetch(ENDPOINTS.groups, {}, 'throw');
+
+        currentSelectedGroup = selected.group;
+        selector.replaceChildren(...groupNames.map(
+            (name) => new Option(name, name, false, name === currentSelectedGroup)
+        ));
     } catch (error) {
-        console.error("Failed to fetch OBS groups:", error);
+        console.error('Failed to fetch OBS groups:', error.status ?? error);
     }
 }
 
 function updateMessageQueue(count) {
-    const queueElement = document.getElementById('queueCounter');
+    const queueElement = $('queueCounter');
     if (!queueElement) return;
 
-    // Direct structural normalization fallback
-    const queueVal = parseInt(count, 10) || 0;
-    queueElement.textContent = queueVal;
-
-    // Threshold coloring rules logic: Red if > 5, otherwise Green
-    if (queueVal > 5) {
-        queueElement.classList.remove('queue-normal');
-        queueElement.classList.add('queue-warning');
-    } else {
-        queueElement.classList.remove('queue-warning');
-        queueElement.classList.add('queue-normal');
-    }
+    const queueLength = parseInt(count, 10) || 0;
+    queueElement.textContent = queueLength;
+    // Red above 5 queued messages, green otherwise
+    queueElement.classList.toggle('queue-warning', queueLength > 5);
+    queueElement.classList.toggle('queue-normal', queueLength <= 5);
 }
 
-function setSyncIndicator(connected) {
-    const syncIndicator = document.getElementById('live-indicator');
-    syncIndicator.classList.remove("connected", "disconnected", "failed");
-    syncIndicator.classList.remove("connected");
-    syncIndicator.classList.add(connected ? "connected" : "disconnected");
-    syncIndicator.innerText = connected ? "connected" : "disconnected";
-}
+/* ---------- Rendering ---------- */
 
 function renderScenes(scenes) {
-    const listContainer = document.getElementById('sceneList');
+    const list = $('sceneList');
 
     if (!scenes || scenes.length === 0) {
-        listContainer.innerHTML = '<div class="empty-state">No scenes found in OBS profile</div>';
+        showEmptyState(list, 'No scenes found in OBS profile');
         return;
     }
 
-    listContainer.innerHTML = scenes.map((scene, index) => {
-        // Map native profile states to our namespaced theme variations
-        let statusClass = scene.present ? 'status-present' : 'status-left';
-        const badgeText = scene.present ? 'Present' : 'Inactive';
+    setHtmlIfChanged(list, scenes.map(renderScene).join(''));
+    syncPendingScenes();
+}
 
-        // Loop down and render internal scene elements securely
-        const sourcesHTML = (scene.all && scene.all.length > 0)
-            ? `<div class="scene-sources">
-                    ${scene.all.map(source => {
-                        let hasBlinking = false;
-                        let enabledOverride = false;
-                        const sourceItems = source.subItems.map(subItem => {
-                            if (subItem.name === "blinking") {
-                                hasBlinking = true;
-                                enabledOverride = subItem.enabled;
-                            } else {
-                                const subItemStyle = subItem.enabled
-                                    ? ''
-                                    : 'style="opacity: 0.4; border-style: dashed;"';
-                                return `<span class="source-tag" ${subItemStyle}>${escapeHTML(source.name)}-${escapeHTML(subItem.name)}</span>`;
-                            }
-                        }).join('');
-                        const sourceStyle = source.enabled || enabledOverride
-                            ? ''
-                            : 'style="opacity: 0.4; border-style: dashed;"';
-                        if (source.enabled && source.name === "muted") {
-                            statusClass = "status-muted";
-                        }
-                        return `<span class="source-tag" ${sourceStyle}>${escapeHTML(source.name)}${hasBlinking ? '︶' : ''}</span> ${sourceItems}`;
-                    }).join('')}
-                </div>`
-            : '<div class="scene-sources"><span class="source-tag" style="font-style: italic;">No sources</span></div>';
+function sourceTag(label, enabled) {
+    return `<span class="source-tag${enabled ? '' : ' source-tag--off'}">${escapeHTML(label)}</span>`;
+}
 
-        return `
-            <li class="user-item ${statusClass}">
-                <div class="user-info" style="width: 75%;">
-                    <div class="avatar">
-                        <span class="user-name">${escapeHTML(scene.name)}</span>
-                    </div>
-                    <div class="user-details">
-                        ${sourcesHTML}
-                    </div>
+function renderSource(source) {
+    const subItems = source.subItems ?? [];
+    const blinking = subItems.find((item) => item.name === 'blinking');
+
+    const subItemTags = subItems
+        .filter((item) => item.name !== 'blinking')
+        .map((item) => sourceTag(`${source.name}-${item.name}`, item.enabled))
+        .join('');
+
+    // A source that blinks counts as "on" while its blinking item is enabled
+    const enabled = source.enabled || Boolean(blinking?.enabled);
+    return `${sourceTag(source.name + (blinking ? '︶' : ''), enabled)} ${subItemTags}`;
+}
+
+function renderScene(scene) {
+    const sources = scene.all ?? [];
+    const isMuted = sources.some((source) => source.enabled && source.name === 'muted');
+    const statusClass = isMuted ? 'status-muted' : (scene.present ? 'status-present' : 'status-left');
+    const needsGroup = currentSelectedGroup !== scene.group;
+
+    const sourcesHTML = sources.length > 0
+        ? sources.map(renderSource).join('')
+        : '<span class="source-tag source-tag--empty">No sources</span>';
+
+    const groupAction = needsGroup
+        ? `<span class="crossed-out clickable" data-action="assign-group" data-scene="${escapeHTML(scene.name)}"
+                 title="Add this scene to the current group">${GROUP_ICON}</span>`
+        : `<span>${GROUP_ICON}</span>`;
+
+    return `
+        <li class="user-item ${statusClass}">
+            <div class="user-info scene-info">
+                <div class="avatar">
+                    <span class="user-name">${escapeHTML(scene.name)}</span>
                 </div>
-                ${scene.blinking ? '<span class="status-badge">👁️</span>': ''}
-                <span class="status-badge">${badgeText}</span>
-                <span id="user-scene-group-${scene.name}" class="${currentSelectedGroup !== scene.group ? ' crossed-out clickable' : ''}">
-                    <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                        <path fill="currentColor" d="M5.75 2a.75.75 0 0 0-.75.75v11.5c0 1.24 1 2.25 2.25 2.25H9.5v3a2.5 2.5 0 1 0 5 0v-3h2.25c1.24 0 2.25-1 2.25-2.25V2.75a.75.75 0 0 0-.75-.75zm.75 9V3.5h6v1.75a.75.75 0 1 0 1.5 0V3.5h1v2.75a.75.75 0 1 0 1.5 0V3.5h1V11zm0 3.25V12.5h11v1.75c0 .41-.34.75-.75.75h-3a.75.75 0 0 0-.75.75v3.75a1 1 0 0 1-2 0v-3.75a.75.75 0 0 0-.75-.75h-3a.75.75 0 0 1-.75-.75"/>
-                    </svg>
-                </span>
-            </li>
-        `;
-    }).join('');
+                <div class="user-details">
+                    <div class="scene-sources">${sourcesHTML}</div>
+                </div>
+            </div>
+            ${scene.blinking ? '<span class="status-badge">👁️</span>' : ''}
+            <span class="status-badge">${scene.present ? 'Present' : 'Inactive'}</span>
+            ${groupAction}
+        </li>`;
+}
 
-    scenes.forEach((scene, index) => {
-        if (currentSelectedGroup !== scene.group) {
-            document.getElementById(`user-scene-group-${scene.name}`).addEventListener('click', (e) => {
-                createGroup(scene.name).then();
-            });
-        }
+function syncPendingScenes() {
+    $('sceneList').querySelectorAll('[data-action="assign-group"]').forEach((icon) => {
+        icon.classList.toggle('is-loading', pendingScenes.has(icon.dataset.scene));
     });
 }
 
+/* ---------- Actions ---------- */
+
 async function reinitializeObs() {
-    const reinitBtn = document.getElementById('refreshObsBtn');
-    if (!reinitBtn) return;
+    const result = await apiPost(ENDPOINTS.reinit, undefined, { button: 'refreshObsBtn' }, 'silent');
+    if (result === null) return;
 
-    try {
-        // Optimistically disable UI interaction during transition
-        reinitBtn.disabled = true;
-        reinitBtn.classList.add('spinning');
-
-        const result = await apiFetch(reinitEndpoint, { method: 'POST' }, 'silent');
-        if (result === null) return;
-
-        // Immediately update data loop seamlessly for the user
-        await fetchObsData();
-        await fetchGroups();
-    } catch (error) {
-        console.error("Failed to reinitialize OBS backend:", error);
-    } finally {
-        // Restore interactive state
-        reinitBtn.disabled = false;
-        reinitBtn.classList.remove('spinning');
-    }
+    await fetchObsData();
+    await fetchGroups();
 }
 
 async function setGroup() {
-    const element = document.getElementById('group-select');
+    const value = $('group-select').value;
+    await apiPost(ENDPOINTS.setGroup, { value }, { button: 'group-select' });
+    setTimeout(fetchGroups, 500);
+}
+
+async function assignSceneToGroup(sceneName) {
+    const group = $('group-select')?.value;
+    if (!group) return;
+
+    pendingScenes.add(sceneName);
+    syncPendingScenes();
     try {
-        await apiFetch(group, { method: 'POST', body: JSON.stringify({'value': element.value }) }, 'throw');
-    } catch (e) {
-        console.error(`Failed to set group to ${element.value}`, e.message);
+        await apiPost(
+            ENDPOINTS.createGroup,
+            { target_user: sceneName, group },
+            { errorTitle: `Group creation failed for ${sceneName}` }
+        );
     } finally {
-        setTimeout(fetchGroups, 500);
+        pendingScenes.delete(sceneName);
+        syncPendingScenes();
     }
 }
 
-async function createGroup(scene_name) {
-    const selectedGroup = document.getElementById('group-select')?.value;
-    if (!selectedGroup) return;
-
-    try {
-        await apiFetch(createGroupEndpoint, { method: 'POST', body: JSON.stringify({"target_user": scene_name, "group": selectedGroup}) }, 'throw');
-    } catch (response) {
-        let errorMessage = response.statusText;
-        if (response.status === 500) {
-            errorMessage = await response.text();
-
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(errorMessage, 'text/html');
-
-            errorMessage = doc.body.lastChild.data;
-        }
-        showError(errorMessage, `Group creation failed for ${scene_name}`);
-    }
-}
+/* ---------- "New group" popup ---------- */
 
 function sanitizeGroupName(value) {
     return value
@@ -217,12 +185,12 @@ function sanitizeGroupName(value) {
         .replace(/[<>&"'`]/g, '')
         .replace(/\s+/g, ' ')
         .trim()
-        .slice(0, maxGroupNameLength);
+        .slice(0, MAX_GROUP_NAME_LENGTH);
 }
 
 function openGroupPopup() {
-    const popup = document.getElementById('groupPopup');
-    const input = document.getElementById('groupNameInput');
+    const popup = $('groupPopup');
+    const input = $('groupNameInput');
     if (!popup || !input) return;
 
     input.value = '';
@@ -232,19 +200,19 @@ function openGroupPopup() {
 }
 
 function closeGroupPopup() {
-    const popup = document.getElementById('groupPopup');
-    const input = document.getElementById('groupNameInput');
+    const popup = $('groupPopup');
+    const input = $('groupNameInput');
     if (!popup || !input) return;
 
     popup.classList.add('hidden');
     popup.setAttribute('aria-hidden', 'true');
     input.value = '';
-    document.getElementById('newGroup')?.focus();
+    $('newGroup')?.focus();
 }
 
 function addGroup() {
-    const input = document.getElementById('groupNameInput');
-    const selector = document.getElementById('group-select');
+    const input = $('groupNameInput');
+    const selector = $('group-select');
     if (!input || !selector) return;
 
     const groupName = sanitizeGroupName(input.value);
@@ -254,18 +222,12 @@ function addGroup() {
     }
 
     // Reuse the option if the group already exists, otherwise add it
-    let option = Array.from(selector.options).find((o) => o.value === groupName);
-    if (!option) {
-        option = new Option(groupName, groupName);
-        selector.appendChild(option);
+    const exists = Array.from(selector.options).some((option) => option.value === groupName);
+    if (!exists) {
+        selector.appendChild(new Option(groupName, groupName));
     }
-    let newGroupName = document.createElement("option");
-    newGroupName.value = groupName;
-    newGroupName.innerHTML = groupName;
-    selector.options.add(newGroupName);
     selector.value = groupName;
     currentSelectedGroup = groupName;
-
 
     closeGroupPopup();
 }
@@ -280,45 +242,24 @@ function handleGroupPopupKeydown(event) {
     }
 }
 
-function showError(message, title, temporary=false) {
-    const popup = document.getElementById('errorPopup');
-    const msgTitle = document.getElementById('errorPopupTitle');
-    const msgElement = document.getElementById('errorMessage');
-
-    if (!popup || !msgElement || !msgTitle) return;
-
-    msgTitle.textContent = title;
-    msgElement.textContent = message;
-
-    popup.classList.add('show');
-
-    // Auto-dismiss after 10 seconds (optional)
-    if (temporary) {
-        setTimeout(() => {
-            popup.classList.remove('show');
-        }, 10000);
-    }
-}
-
-// XSS mitigation handling for source text nodes coming out of the API layer
-function escapeHTML(str) {
-    return String(str).replace(/&/g, '&amp;')
-                      .replace(/</g, '&lt;')
-                      .replace(/>/g, '&gt;')
-                      .replace(/"/g, '&quot;');
-}
+/* ---------- Startup ---------- */
 
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('refreshObsBtn')?.addEventListener('click', reinitializeObs);
-    document.getElementById("group-select")?.addEventListener('change', setGroup);
-    document.getElementById('newGroup')?.addEventListener('click', openGroupPopup);
-    document.getElementById('groupPopupCancel')?.addEventListener('click', closeGroupPopup);
-    document.getElementById('groupPopupOk')?.addEventListener('click', addGroup);
-    document.getElementById('groupPopup')?.addEventListener('keydown', handleGroupPopupKeydown);
+    // One delegated listener survives re-renders of the list
+    $('sceneList').addEventListener('click', (event) => {
+        const icon = event.target.closest('[data-action="assign-group"]');
+        if (icon && !pendingScenes.has(icon.dataset.scene)) {
+            assignSceneToGroup(icon.dataset.scene);
+        }
+    });
+
+    on('refreshObsBtn', 'click', reinitializeObs);
+    on('group-select', 'change', setGroup);
+    on('newGroup', 'click', openGroupPopup);
+    on('groupPopupCancel', 'click', closeGroupPopup);
+    on('groupPopupOk', 'click', addGroup);
+    on('groupPopup', 'keydown', handleGroupPopupKeydown);
+
+    fetchGroups();
+    startPolling(fetchObsData, POLL_INTERVAL_MS);
 });
-
-
-// Kickstart processing loop orchestration
-fetchGroups().then();
-fetchObsData().then();
-setInterval(fetchObsData, pollInterval);

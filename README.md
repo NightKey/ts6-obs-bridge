@@ -58,6 +58,13 @@ When connected you will be able to click on the "CONNECTED" marker to open a dia
 
 ![teamspeak_page](resources/teamspeak_page.png)
 
+On the page, you can re-initialize the teams speak connection if needed. 
+
+![teamspeak_new_user](resources/teamspeak_new_user.png)
+
+When a user has no scene in OBS, but is present on team speak, instead of a state badge, there will be a button to create a scene for the user. 
+The new scene will contain all the items the app can handle listed under the [OBS](#obs) section with the recommended naming.
+
 ## OBS
 In OBS you will need to create a scene for every user with the name `ts6-obs-[USERNAME]` Where `[USERNAME]` should be the exact username on Team Speak.
 Under this scene you can set up the following sources:

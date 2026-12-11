@@ -8,19 +8,23 @@
 </head>
 <body>
     <div class="dashboard-container">
-        <div class="dashboard-header">
-            <h1>{{ page_title }}</h1>
-            <a href="/webui">
-                <svg id="webui-settings" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <header class="dashboard-header">
+            <div class="header-row">
+                <h1>{{ page_title }}</h1>
+                <div class="header-controls">
+                    <a href="/webui" class="icon-link" title="WebUI settings" aria-label="WebUI settings">
+                        <svg id="webui-settings" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="3"></circle>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                 </svg>
-            </a>
+                    </a>
+                </div>
+            </div>
             <p class="subtitle">Manage TeamSpeak and OBS Studio connections</p>
             <p class="attributions">
-                <a href="https://iconscout.com/icons/teamspeak" class="text-underline font-size-sm" target="_blank">Teamspeak Icon</a> by <a href="https://iconscout.com/contributors/icon-mafia" class="text-underline font-size-sm" target="_blank">Icon Mafia</a> on <a href="https://iconscout.com" class="text-underline font-size-sm" target="_blank">IconScout</a>
+                <a href="https://iconscout.com/icons/teamspeak" target="_blank">Teamspeak Icon</a> by <a href="https://iconscout.com/contributors/icon-mafia" target="_blank">Icon Mafia</a> on <a href="https://iconscout.com" target="_blank">IconScout</a>
                 <br/>
-                <a href="https://iconscout.com/icons/obs-studio" class="text-underline font-size-sm" target="_blank">Obs Studio Icon</a> by <a href="https://iconscout.com/contributors/icon-mafia" class="text-underline font-size-sm" target="_blank">Icon Mafia</a> on <a href="https://iconscout.com" class="text-underline font-size-sm" target="_blank">IconScout</a>
+                <a href="https://iconscout.com/icons/obs-studio" target="_blank">Obs Studio Icon</a> by <a href="https://iconscout.com/contributors/icon-mafia" target="_blank">Icon Mafia</a> on <a href="https://iconscout.com" target="_blank">IconScout</a>
             </p>
             <div class="form-group">
                 <div class="switch-container">
@@ -31,9 +35,10 @@
                     </label>
                 </div>
             </div>
-        </div>
+        </header>
 
-        <form id="configForm" onsubmit="return false;">
+        <div class="dashboard-body">
+        <form id="configForm">
             <section class="config-section">
                 <div class="section-title-container">
                     <div class="section-title">
@@ -44,7 +49,7 @@
                         </a>
                         <h2>TeamSpeak Settings</h2>
                     </div>
-                    <div id="ts_hide" class="hide-button show">&gt;</div>
+                    <div id="ts_hide" class="hide-button" data-toggles="ts-form-grid" role="button" tabindex="0" aria-label="Show or hide TeamSpeak settings">&gt;</div>
                     <div id="ts_status" class="status-marker status-disconnected">
                         <span class="status-dot"></span>
                         <span class="status-text">Disconnected</span>
@@ -91,7 +96,7 @@
                         </a>
                         <h2>OBS Studio Settings</h2>
                     </div>
-                    <div id="obs_hide" class="hide-button show">&gt;</div>
+                    <div id="obs_hide" class="hide-button" data-toggles="obs-form-grid" role="button" tabindex="0" aria-label="Show or hide OBS settings">&gt;</div>
                     <div id="obs_status" class="status-marker status-disconnected">
                         <span class="status-dot"></span>
                         <span class="status-text">Disconnected</span>
@@ -151,7 +156,7 @@
                     <div class="section-title">
                         <h2>Speaking Animations</h2>
                     </div>
-                    <div id="speaking-animation-hide" class="hide-button show">&gt;</div>
+                    <div id="speaking-animation-hide" class="hide-button" data-toggles="speaking-animation-form-grid" role="button" tabindex="0" aria-label="Show or hide speaking animation settings">&gt;</div>
                 </div>
                 <div id="speaking-animation-form-grid" class="form-grid hidden">
                     <div class="form-group full-width">
@@ -182,31 +187,17 @@
                     </button>
                 </div>
                 <div class="connection-actions">
-                    <button type="button" id="btnConnectAll" class="btn btn-secondary">Connect All</button>
+                    <button type="button" id="btnConnectAll" class="btn btn-secondary hidden">Connect All</button>
                     <button type="button" id="btnConnectTS" class="btn btn-secondary">Connect TeamSpeak</button>
                     <button type="button" id="btnConnectOBS" class="btn btn-secondary">Connect OBS</button>
                     <button type="button" id="btnStop" class="btn btn-danger">Stop All</button>
                 </div>
             </footer>
         </form>
-    </div>
-    <div id="errorPopup" class="error-popup-container">
-        <div class="error-popup-content">
-            <div class="error-popup-header">
-                <svg class="error-icon" viewBox="0 0 24 24" width="20" height="20">
-                    <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-                </svg>
-                <div class="error-icon-title">
-                    <h3 id="errorPopupTitle">Error</h3>
-                </div>
-                <button type="button" id="btnCloseError" class="error-close-btn" aria-label="Close warning">&times;</button>
-            </div>
-            <div class="error-popup-body">
-                <p id="errorMessage">An unexpected error occurred while communicating with the server.</p>
-            </div>
         </div>
     </div>
+    <script src="/static/common.js" defer></script>
     <script src="/static/api.js" defer></script>
-    <script src="/static/script.js"></script>
+    <script src="/static/script.js" defer></script>
 </body>
 </html>

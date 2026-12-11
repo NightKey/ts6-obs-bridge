@@ -367,7 +367,7 @@ class Bridge:
             raise KnownError("TeamSpeak not connected", 503)
         user_map = self.team_speak_6_connector.get_user_map()
         for user in user_map["users"]:
-            user["valid"] = self.obs_connector.user_scenes.get(user["name"], None) is not None
+            user["valid"] = self.obs_connector.user_scenes.get(user["name"], None) is not None if self.obs_connector.is_connected else None
         return user_map
 
     async def create_scene(self, user_name: str) -> None:

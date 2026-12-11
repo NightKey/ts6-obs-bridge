@@ -1,11 +1,18 @@
-// Shared fetch helper used by script.js, webui.js, obs_updater.js and teamspeak_updater.js.
+// Shared request helpers used by script.js, webui.js, obs_updater.js and teamspeak_updater.js.
+// Requires common.js (showError, setButtonLoading).
 //
-// Error handling modes (third argument):
-//   'popup'  (default) - show an error popup via showError() (if the page defines it) and return null
-//   'throw'            - throw the Response object, so the caller can inspect status / statusText
-//   'silent'           - return null without showing or throwing anything
+// apiFetch(url, options, errorMode)
+//   options    - normal fetch options, plus:
+//                  button:     element or id; shows the loading state for the duration of the call
+//                  errorTitle: title for the error popup (default: "API Error on [url]")
+//   errorMode  - what happens on a failed request:
+//                  'popup'  (default) show an error popup and return null
+//                  'throw'            throw the Response so the caller can inspect status / statusText
+//                  'silent'           return null without showing or throwing anything
+//   Returns the parsed JSON body on success ({} if the body was empty).
 //
-// Returns the parsed JSON body on success.
+// apiPost(url, data, options, errorMode)
+//   Same as apiFetch, but sends a POST with `data` as a JSON body (omit `data` for an empty POST).
 
 const API_ERROR_MODES = Object.freeze({
     POPUP: 'popup',
@@ -13,38 +20,67 @@ const API_ERROR_MODES = Object.freeze({
     SILENT: 'silent'
 });
 
+// fetch() only rejects when the server can't be reached at all. Wrap that in a
+// Response so every failure goes through the same error handling.
+async function sendRequest(url, options) {
+    try {
+        return await fetch(url, options);
+    } catch (error) {
+        return new Response(null, { status: 599, statusText: 'Network error' });
+    }
+}
+
 // Turns a failed Response into a readable message.
 // Flask-style 500 pages are HTML, so the text is pulled out of the document.
 async function getErrorMessage(response) {
-    let errorMessage = response.statusText;
+    let message = response.statusText || `HTTP ${response.status}`;
     if (response.status === 500) {
         const text = await response.text();
         const doc = new DOMParser().parseFromString(text, 'text/html');
-        errorMessage = doc.body.lastChild?.data ?? text;
+        message = doc.body.lastChild?.data ?? text;
     }
-    return errorMessage;
+    return message;
+}
+
+async function parseBody(response) {
+    const text = await response.text();
+    if (!text) return {};
+    try {
+        return JSON.parse(text);
+    } catch {
+        return text;
+    }
 }
 
 async function apiFetch(url, options = {}, errorMode = API_ERROR_MODES.POPUP) {
-    const response = await fetch(url, options);
-    if (response.ok) {
-        return await response.json();
-    }
+    const { button, errorTitle, ...fetchOptions } = options;
 
-    switch (errorMode) {
-        case API_ERROR_MODES.THROW:
-            throw response;
-        case API_ERROR_MODES.SILENT:
-            return null;
-        default: {
-            const message = await getErrorMessage(response);
-            // Not every page defines showError (e.g. the TeamSpeak page)
-            if (typeof showError === 'function') {
-                showError(message, `API Error on [${url}]`);
-            } else {
-                console.error(`API Error on [${url}]:`, message);
-            }
-            return null;
+    setButtonLoading(button, true);
+    try {
+        const response = await sendRequest(url, fetchOptions);
+        if (response.ok) {
+            return await parseBody(response);
         }
+
+        switch (errorMode) {
+            case API_ERROR_MODES.THROW:
+                throw response;
+            case API_ERROR_MODES.SILENT:
+                return null;
+            default:
+                showError(await getErrorMessage(response), errorTitle ?? `API Error on [${url}]`);
+                return null;
+        }
+    } finally {
+        setButtonLoading(button, false);
     }
+}
+
+function apiPost(url, data, options = {}, errorMode) {
+    const init = { method: 'POST', ...options };
+    if (data !== undefined) {
+        init.headers = { 'Content-Type': 'application/json', ...options.headers };
+        init.body = JSON.stringify(data);
+    }
+    return apiFetch(url, init, errorMode);
 }
