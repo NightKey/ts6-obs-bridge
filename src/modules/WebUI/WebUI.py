@@ -31,6 +31,9 @@ class WebUI:
     get_groups_callback: Callable[..., List[str]]
     get_current_group_callback: Callable[..., str]
     set_group_callback: Callable[[str], None]
+    create_new_group_callback: Callable[[str, str], Coroutine[Any, Any, None]]
+    ts_re_init_callback: Callable[..., Coroutine[Any, Any, None]]
+    new_scene_callback: Callable[[str], Coroutine[Any, Any, None]]
     version: str
 
 
@@ -56,6 +59,9 @@ class WebUI:
             get_groups_callback: Callable[..., List[str]],
             set_group_callback: Callable[[str], None],
             get_current_group_callback: Callable[..., str],
+            create_new_group_callback: Callable[[str, str], Coroutine[Any, Any, None]],
+            ts_re_init_callback: Callable[..., Coroutine[Any, Any, None]],
+            new_scene_callback: Callable[[str], Coroutine[Any, Any, None]],
             version: str,
             host: str,
             port: int
@@ -80,7 +86,10 @@ class WebUI:
         self.get_groups_callback = get_groups_callback
         self.set_group_callback = set_group_callback
         self.get_current_group_callback = get_current_group_callback
-        self.server = HTMLServer(host=host, port=port, root_path=path.dirname(__file__), logger=logger, title="Stream Control Panel")
+        self.create_new_group_callback = create_new_group_callback
+        self.ts_re_init_callback = ts_re_init_callback
+        self.new_scene_callback = new_scene_callback
+        self.server = HTMLServer(host=host, port=port, root_path=path.dirname(__file__), logger=logger, title="Stream Control Panel", forward_exception_message=True)
         self.version = version
         # Main page
         self.server.add_url_rule("/", self.index)
@@ -98,14 +107,17 @@ class WebUI:
         self.server.add_url_rule("/stop_all", self.stop_all, Protocol.Post)
         # Teamspeak
         self.server.add_url_rule("/teamspeak", self.teamspeak)
-        self.server.add_url_rule("/get_teamspeak_user_map", self.ts_user_map)
+        self.server.add_url_rule("/teamspeak_user_map", self.ts_user_map, disable_cache=True)
+        self.server.add_url_rule("/teamspeak_re_init", self.ts_re_init, Protocol.Post)
+        self.server.add_url_rule("/new_scene", self.new_scene, Protocol.Post)
         # OBS
         self.server.add_url_rule("/obs", self.obs)
-        self.server.add_url_rule("/current_group", self.get_current_group)
-        self.server.add_url_rule("/groups", self.get_groups)
+        self.server.add_url_rule("/current_group", self.get_current_group, disable_cache=True)
+        self.server.add_url_rule("/groups", self.get_groups, disable_cache=True)
         self.server.add_url_rule("/group", self.set_group, Protocol.Post)
-        self.server.add_url_rule("/obs_scenes", self.obs_scene_map)
+        self.server.add_url_rule("/obs_scenes", self.obs_scene_map, disable_cache=True)
         self.server.add_url_rule("/reinit_obs", self.re_init_obs, Protocol.Post)
+        self.server.add_url_rule("/create_group", self.create_new_group, Protocol.Post)
         # WebUI
         self.server.add_url_rule("/webui", self.webui)
         self.server.add_url_rule("/change_webui", self.save_webui, Protocol.Post)
@@ -128,6 +140,9 @@ class WebUI:
 
     def ts_user_map(self, _) -> str:
         return dumps(self.ts_user_map_callback())
+
+    async def ts_re_init(self, _) -> None:
+        await self.ts_re_init_callback()
 
     def obs_scene_map(self, _) -> str:
         return dumps(self.obs_scene_map_callback())
@@ -170,9 +185,8 @@ class WebUI:
         states = self.get_state_callback()
         return dumps({"teamspeak_connected":states[0], "OBS_connected":states[1]})
 
-    def connect_all(self, _: UrlData) -> str:
+    def connect_all(self, _: UrlData) -> None:
         self.connect_all_callback()
-        return "{}"
 
     async def connect_obs(self, _: UrlData) -> str:
         try:
@@ -186,18 +200,23 @@ class WebUI:
         except TeamSpeakException as ex:
             raise KnownError(reason=ex.message, response_code=500)
 
-    async def stop_all(self, _: UrlData) -> str:
+    async def stop_all(self, _: UrlData) -> None:
         self.stop_all_callback()
-        return "{}"
 
-    async def re_init_obs(self, _: UrlData) -> str:
+    async def re_init_obs(self, _: UrlData) -> None:
         await self.re_init_obs_callback()
-        return "{}"
 
-    async def save_webui(self, url_data: UrlData) -> str:
+    async def create_new_group(self, url_data: UrlData) -> None:
+        data = loads(url_data.data.decode())
+        await self.create_new_group_callback(data["target_user"], data["group"])
+
+    async def save_webui(self, url_data: UrlData) -> None:
         data = loads(url_data.data.decode())
         await self.change_webui_settings_callback(data["host"], data["port"])
-        return "{}"
+
+    async def new_scene(self, url_data: UrlData) -> None:
+        name = loads(url_data.data.decode())["value"]
+        await self.new_scene_callback(name)
 
     def close(self):
         self.server.stop()

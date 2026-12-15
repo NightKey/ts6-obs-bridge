@@ -49,8 +49,8 @@ class TeamSpeak6Connector(BaseConnector):
     def evaluate_client_info(self, client_info: ClientInfo | None, user_channel: int | None = None) -> UserStatus | None:
         if client_info is None or client_info.name is None: return None
         if user_channel is None: user_channel = self.user.channel_id
-        if client_info.is_muted: return UserStatus.Left if self.user_mute_behavior else UserStatus.Muted
         if user_channel != client_info.channel_id: return UserStatus.Left
+        if client_info.is_muted: return UserStatus.Left if self.user_mute_behavior else UserStatus.Muted
         if client_info.is_muted_by_user: return UserStatus.Muted
         if client_info.is_talking: return UserStatus.Speaking
         return UserStatus.Quiet

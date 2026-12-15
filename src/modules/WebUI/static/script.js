@@ -1,550 +1,380 @@
-// Helper function to handle fetch requests safely
-async function apiFetch(endpoint, options = {}) {
-    const response = await fetch(`${endpoint}`, options);
-    if (!response.ok) {
-        let errorMessage = response.statusText;
-        if (response.status === 500) {
-            errorMessage = await response.text();
+// Main dashboard: settings form, connection controls and status markers.
 
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(errorMessage, 'text/html');
+const STATE_POLL_MS = 3000;
+const SETTLE_POLLS = 3;          // after an action, keep showing "Connecting..." for this many polls
+const TEAMSPEAK_URL = '/teamspeak';
+const OBS_URL = '/obs';
 
-            errorMessage = doc.body.lastChild.data;
-        }
-        showError(errorMessage, `API Error on [${endpoint}]`);
-        return null;
-    }
-    return await response.json();
+const SERVICES = {
+    teamspeak: { marker: 'ts_status', connectButton: 'btnConnectTS', stateKey: 'teamspeak_connected', connected: false },
+    obs: { marker: 'obs_status', connectButton: 'btnConnectOBS', stateKey: 'OBS_connected', connected: false }
+};
+
+const STATUS_LABELS = {
+    connected: 'Connected',
+    connecting: 'Connecting...',
+    disconnecting: 'Disconnecting...',
+    disconnected: 'Disconnected'
+};
+
+// Text fields that are filled from /settings (and their fallback values)
+const SETTINGS_FIELDS = [
+    'teamspeak_ip', 'teamspeak_port', 'teamspeak_api',
+    'obs_ip', 'obs_port', 'obs_password',
+    'blink_time', 'low_blink_interval', 'high_blink_interval'
+];
+const FIELD_DEFAULTS = { blink_time: 150, low_blink_interval: 1000, high_blink_interval: 3000 };
+
+let settlePolls = 0;
+let stateErrorShown = false;
+
+/* ==========================================================================
+   Collapsible sections
+   ========================================================================== */
+function setSectionExpanded(toggle, expanded) {
+    toggle.classList.toggle('expanded', expanded);
+    $(toggle.dataset.toggles)?.classList.toggle('hidden', !expanded);
 }
 
-function initButtonHandlers() {
-    document.getElementById('btnSave')?.addEventListener('click', saveSettings);
-    document.getElementById('btnConnectAll')?.addEventListener('click', connectAllConnections);
-    document.getElementById('ts_status')?.addEventListener('click', openTeamspeakDiagnostics);
-    document.getElementById('obs_status')?.addEventListener('click', openObsDiagnostics);
-    document.getElementById('btnConnectTS')?.addEventListener('click', connectToTeamspeak);
-    document.getElementById('btnConnectOBS')?.addEventListener('click', connectToOBS);
-    document.getElementById('btnStop')?.addEventListener('click', stopAllConnections);
-    document.getElementById('btnCloseError')?.addEventListener('click', () => {
-        document.getElementById('errorPopup').classList.remove('show');
-    });
-    document.getElementById('ts_hide')?.addEventListener('click', () => {
-        animateButtonToggleHide("ts_hide", "ts-form-grid");
-    });
-    document.getElementById('obs_hide')?.addEventListener('click', () => {
-        animateButtonToggleHide("obs_hide", "obs-form-grid");
-    });
-    document.getElementById('autoconnect')?.addEventListener('change', toggleAutoConnect);
-    document.getElementById('blinking_enabled')?.addEventListener('change', toggleBlinking);
-    document.getElementById('user_mute_behavior')?.addEventListener('change', checkMutedBehavior);
-    document.getElementById('user_mute_behavior_text')?.addEventListener('click', toggleMuteBehavior);
-    document.getElementById('speaking-animation-hide')?.addEventListener('click', () => {
-        animateButtonToggleHide("speaking-animation-hide", "speaking-animation-form-grid");
-    });
-    document.getElementById('start_speaking_animation')?.addEventListener('change', () => {
-        toggleStartStopSpeakingAnimation('start_speaking_animation').then();
-    });
-    document.getElementById('stop_speaking_animation')?.addEventListener('change', () => {
-        toggleStartStopSpeakingAnimation('stop_speaking_animation').then();
+function initSectionToggles() {
+    document.querySelectorAll('[data-toggles]').forEach((toggle) => {
+        const flip = () => setSectionExpanded(toggle, !toggle.classList.contains('expanded'));
+        toggle.addEventListener('click', flip);
+        toggle.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                flip();
+            }
+        });
     });
 }
 
-// Function to dynamically update the UI connection status markers
-function updateStatusMarker(elementId, isConnected) {
-    const marker = document.getElementById(elementId);
-    if (!marker) return;
-
-    const textSpan = marker.querySelector('.status-text');
-
-    // Clean out all temporary states
-    marker.classList.remove('status-disconnected', 'status-connected', 'status-connecting');
-
-    if (isConnected) {
-        marker.classList.add('status-connected');
-        if (textSpan) textSpan.textContent = 'Connected';
-        if (elementId === "ts_status") {
-            document.getElementById('btnConnectTS').disabled = true;
-        } else {
-            document.getElementById('btnConnectOBS').disabled = true;
-        }
-    } else {
-        marker.classList.add('status-disconnected');
-        if (textSpan) textSpan.textContent = 'Disconnected';
-        if (elementId === "ts_status") {
-            document.getElementById('btnConnectTS').disabled = false;
-        } else {
-            document.getElementById('btnConnectOBS').disabled = false;
-        }
-    }
-}
-
-// 1. On load: Fetch existing settings and populate the form
-async function loadSettings() {
+/* ==========================================================================
+   Loading settings
+   ========================================================================== */
+async function loadSettings({ initial = false } = {}) {
     const data = await apiFetch('settings');
     if (!data) return;
 
-    const fields = [
-        'teamspeak_ip', 'teamspeak_port', 'teamspeak_api',
-        'obs_ip', 'obs_port', 'obs_password',
-        'blink_time', 'low_blink_interval', 'high_blink_interval'
-    ];
+    let missingCount = 0;
+    SETTINGS_FIELDS.forEach((fieldId) => {
+        const input = $(fieldId);
+        const value = data[fieldId];
+        if (value === null) missingCount++;
 
-    let missingCount = 0
-    fields.forEach(fieldId => {
-        const input = document.getElementById(fieldId);
-        if (data[fieldId] === null) {
-            missingCount++;
-        }
-        if (input && data[fieldId] !== undefined && data[fieldId] !== null) {
-            input.value = data[fieldId];
-        } else if (input) {
-            switch (fieldId) {
-                case 'blink_time':
-                    input.value = 150;
-                    break;
-                case 'low_blink_interval':
-                    input.value = 1000;
-                    break;
-                case 'high_blink_interval':
-                    input.value = 3000;
-                    break;
-                default: break;
-            }
+        if (input && value !== undefined && value !== null) {
+            input.value = value;
+        } else if (input && fieldId in FIELD_DEFAULTS) {
+            input.value = FIELD_DEFAULTS[fieldId];
         }
     });
 
-    if (missingCount > 2) {
-        // No settings present!
-        animateButtonToggleHide("ts_hide", "ts-form-grid");
-        animateButtonToggleHide("obs_hide", "obs-form-grid");
-        showError("No settings were present when starting the application!\nPlease save the settings!", "Missing settings", true)
+    // First visit with nothing configured: open both sections so the user can fill them in
+    if (initial && missingCount > 2) {
+        setSectionExpanded($('ts_hide'), true);
+        setSectionExpanded($('obs_hide'), true);
+        showError('No settings were present when starting the application!\nPlease save the settings!', 'Missing settings', true);
     }
 
-    // Handle range visualization sync after loading values
     updateSliderVisuals();
 
-    // Load in the auto-connect value at the start
-    const autoconnectInput = document.getElementById('autoconnect');
-    if (autoconnectInput && data['autoconnect'] !== undefined) {
-        autoconnectInput.checked = !!data['autoconnect'];
-        toggleConnectButtons(!!data['autoconnect']);
+    if (data.autoconnect !== undefined) {
+        $('autoconnect').checked = Boolean(data.autoconnect);
+        toggleConnectButtons(Boolean(data.autoconnect));
     }
-
-    // Load in 'blinking enabled' value
-    const blinkingEnabledInput = document.getElementById('blinking_enabled');
-    if (blinkingEnabledInput && data['blink_enabled'] !== undefined) {
-        blinkingEnabledInput.checked = !!data['blink_enabled'];
-        hideOrShowBlinkingSliders(!data['blink_enabled']);
+    if (data.blink_enabled !== undefined) {
+        $('blinking_enabled').checked = Boolean(data.blink_enabled);
+        setBlinkingSlidersVisible(Boolean(data.blink_enabled));
     }
-
-    // Load in 'user_mute_behavior' value
-    const userMuteBehavior = document.getElementById('user_mute_behavior');
-    if (userMuteBehavior && data['user_mute_behavior'] !== undefined) {
-        userMuteBehavior.checked = data['user_mute_behavior'];
-        setMuteBehaviorText(data['user_mute_behavior']);
+    if (data.user_mute_behavior !== undefined) {
+        $('user_mute_behavior').checked = data.user_mute_behavior;
+        setMuteBehaviorText(data.user_mute_behavior);
     }
-
-    // Load in 'start_speak_animation' value
-    const startSpeakingAnimation = document.getElementById('start_speaking_animation');
-    if (startSpeakingAnimation && data['speak_start_animation_enabled'] !== undefined) {
-        startSpeakingAnimation.checked = data['speak_start_animation_enabled'];
+    if (data.speak_start_animation_enabled !== undefined) {
+        $('start_speaking_animation').checked = data.speak_start_animation_enabled;
     }
-
-    // Load in 'stop_speak_animation' value
-    const stopSpeakingAnimation = document.getElementById('stop_speaking_animation');
-    if (stopSpeakingAnimation && data['speak_end_animation_enabled'] !== undefined) {
-        stopSpeakingAnimation.checked = data['speak_end_animation_enabled'];
+    if (data.speak_end_animation_enabled !== undefined) {
+        $('stop_speaking_animation').checked = data.speak_end_animation_enabled;
     }
-
-    initButtonHandlers();
 }
 
-// Double slider handling & visualization rendering helper
+/* ==========================================================================
+   Saving settings
+   ========================================================================== */
+async function saveSettings() {
+    const textOrPlaceholder = (id) => $(id).value || $(id).placeholder;
+    const intValue = (id) => parseInt($(id).value, 10);
+
+    const payload = {
+        teamspeak_ip: textOrPlaceholder('teamspeak_ip'),
+        teamspeak_port: parseInt(textOrPlaceholder('teamspeak_port'), 10),
+        teamspeak_api: $('teamspeak_api').value,
+        user_mute_behavior: $('user_mute_behavior').checked,
+        obs_ip: textOrPlaceholder('obs_ip'),
+        obs_port: parseInt(textOrPlaceholder('obs_port'), 10),
+        obs_password: $('obs_password').value,
+        autoconnect: $('autoconnect').checked,
+        blink_time: intValue('blink_time'),
+        low_blink_interval: intValue('low_blink_interval'),
+        high_blink_interval: intValue('high_blink_interval'),
+        blink_enabled: $('blinking_enabled').checked,
+        start_speaking_animation: $('start_speaking_animation').checked,
+        stop_speaking_animation: $('stop_speaking_animation').checked
+    };
+
+    // On failure apiFetch has already shown the error popup
+    const response = await apiPost('update_settings', payload, { button: 'btnSave' });
+    if (response === null) return;
+
+    alert('Settings saved successfully!');
+    await loadSettings();
+}
+
+/* ==========================================================================
+   Sliders
+   ========================================================================== */
 function updateSliderVisuals() {
-    const blinkTime = document.getElementById('blink_time');
-    const lowInterval = document.getElementById('low_blink_interval');
-    const highInterval = document.getElementById('high_blink_interval');
-    const track = document.getElementById('rangeTrack');
+    const blinkTime = $('blink_time');
+    const lowInterval = $('low_blink_interval');
+    const highInterval = $('high_blink_interval');
+    const track = $('rangeTrack');
 
     if (blinkTime) {
-        // Output as milliseconds (e.g., "450ms") since the range is 10ms - 1000ms
-        document.getElementById('blink_time_val').textContent = `${blinkTime.value}ms`;
+        $('blink_time_val').textContent = `${blinkTime.value}ms`;
     }
 
     if (lowInterval && highInterval && track) {
-        const min = parseInt(lowInterval.min);
-        const max = parseInt(lowInterval.max);
-        const val1 = parseInt(lowInterval.value);
-        const val2 = parseInt(highInterval.value);
+        const min = parseInt(lowInterval.min, 10);
+        const max = parseInt(lowInterval.max, 10);
+        const low = parseInt(lowInterval.value, 10);
+        const high = parseInt(highInterval.value, 10);
 
-        // Highlight portion calculation
-        const percentLeft = ((val1 - min) / (max - min)) * 100;
-        const percentRight = ((val2 - min) / (max - min)) * 100;
-
-        track.style.background = `linear-gradient(to right, rgba(90, 101, 133, 0.4) ${percentLeft}%, var(--color-sec-dark) ${percentLeft}%, var(--color-sec-dark) ${percentRight}%, rgba(90, 101, 133, 0.4) ${percentRight}%)`;
-        document.getElementById('blink_interval_val').textContent = `${(val1 / 1000).toFixed(1)}s - ${(val2 / 1000).toFixed(1)}s`;
+        // Highlight the selected part of the track
+        const percentLeft = ((low - min) / (max - min)) * 100;
+        const percentRight = ((high - min) / (max - min)) * 100;
+        const idle = 'rgba(90, 101, 133, 0.4)';
+        track.style.background = `linear-gradient(to right, ${idle} ${percentLeft}%, var(--color-sec-dark) ${percentLeft}%, var(--color-sec-dark) ${percentRight}%, ${idle} ${percentRight}%)`;
+        $('blink_interval_val').textContent = `${(low / 1000).toFixed(1)}s - ${(high / 1000).toFixed(1)}s`;
     }
 }
 
-// Overlapping handler behavior configurations for range inputs
 function initSliders() {
-    const lowInput = document.getElementById('low_blink_interval');
-    const highInput = document.getElementById('high_blink_interval');
-    const blinkTimeInput = document.getElementById('blink_time');
+    const lowInput = $('low_blink_interval');
+    const highInput = $('high_blink_interval');
+    const MIN_GAP = 100;
 
     if (lowInput && highInput) {
-        // Force the active slider's z-index hierarchy forward dynamically to prevent stuck overlaps
-        lowInput.addEventListener('mousedown', () => lowInput.style.zIndex = '4');
-        highInput.addEventListener('mousedown', () => highInput.style.zIndex = '4');
-        lowInput.addEventListener('touchstart', () => lowInput.style.zIndex = '4');
-        highInput.addEventListener('touchstart', () => highInput.style.zIndex = '4');
+        // Bring the slider being dragged to the front so the thumbs can't get stuck behind each other
+        const bringToFront = (front, back) => {
+            front.style.zIndex = '4';
+            back.style.zIndex = '2';
+        };
+        ['mousedown', 'touchstart'].forEach((eventName) => {
+            lowInput.addEventListener(eventName, () => { lowInput.style.zIndex = '4'; });
+            highInput.addEventListener(eventName, () => { highInput.style.zIndex = '4'; });
+        });
 
         lowInput.addEventListener('input', () => {
-            lowInput.style.zIndex = '4';
-            highInput.style.zIndex = '2';
-            if (parseInt(lowInput.value) > parseInt(highInput.value) - 100) {
-                lowInput.value = parseInt(highInput.value) - 100;
+            bringToFront(lowInput, highInput);
+            if (parseInt(lowInput.value, 10) > parseInt(highInput.value, 10) - MIN_GAP) {
+                lowInput.value = parseInt(highInput.value, 10) - MIN_GAP;
             }
             updateSliderVisuals();
         });
 
         highInput.addEventListener('input', () => {
-            highInput.style.zIndex = '4';
-            lowInput.style.zIndex = '2';
-            if (parseInt(highInput.value) < parseInt(lowInput.value) + 100) {
-                highInput.value = parseInt(lowInput.value) + 100;
+            bringToFront(highInput, lowInput);
+            if (parseInt(highInput.value, 10) < parseInt(lowInput.value, 10) + MIN_GAP) {
+                highInput.value = parseInt(lowInput.value, 10) + MIN_GAP;
             }
             updateSliderVisuals();
         });
     }
 
-    if (blinkTimeInput) {
-        blinkTimeInput.addEventListener('input', updateSliderVisuals);
-    }
+    $('blink_time')?.addEventListener('input', updateSliderVisuals);
 }
 
-// 2. Save Button Event: package inputs into JSON and POST to update_settings
-async function saveSettings() {
-    const btnSave = document.getElementById('btnSave');
+/* ==========================================================================
+   Connection status
+   ========================================================================== */
+// status: 'connected' | 'connecting' | 'disconnecting' | 'disconnected'
+function setServiceStatus(service, status) {
+    const marker = $(service.marker);
+    if (!marker) return;
 
-    // Quick visual feedback disabling button during request
-    if (btnSave) btnSave.disabled = true;
+    marker.classList.remove('status-disconnected', 'status-connected', 'status-connecting');
+    marker.classList.add(`status-${status === 'disconnecting' ? 'connecting' : status}`);
 
-    const payload = {
-        teamspeak_ip: document.getElementById('teamspeak_ip').value || document.getElementById('teamspeak_ip').placeholder,
-        teamspeak_port: parseInt(document.getElementById('teamspeak_port').value || document.getElementById('teamspeak_port').placeholder, 10),
-        teamspeak_api: document.getElementById('teamspeak_api').value,
-        user_mute_behavior: document.getElementById('user_mute_behavior').checked,
-        obs_ip: document.getElementById('obs_ip').value || document.getElementById('obs_ip').placeholder,
-        obs_port: parseInt(document.getElementById('obs_port').value || document.getElementById('obs_port').placeholder, 10),
-        obs_password: document.getElementById('obs_password').value,
-        autoconnect: document.getElementById('autoconnect').checked,
+    const text = marker.querySelector('.status-text');
+    if (text) text.textContent = STATUS_LABELS[status];
 
-        // Custom added slider payloads
-        blink_time: parseInt(document.getElementById('blink_time').value, 10),
-        low_blink_interval: parseInt(document.getElementById('low_blink_interval').value, 10),
-        high_blink_interval: parseInt(document.getElementById('high_blink_interval').value, 10),
-
-        // Save blinking enabled state
-        blink_enabled: document.getElementById('blinking_enabled').checked,
-
-        // Save Start and Stop Speaking animation
-        start_speaking_animation: document.getElementById('start_speaking_animation').checked,
-        stop_speaking_animation: document.getElementById('stop_speaking_animation').checked
-    };
-
-    const response = await apiFetch('update_settings', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-    });
-
-    if (response) {
-        alert('Settings saved successfully!');
-        await loadSettings();
-    } else {
-        alert('Failed to save settings.');
-    }
-
-    if (btnSave) btnSave.disabled = false;
+    $(service.connectButton).disabled = status !== 'disconnected';
 }
 
-// 3. Periodic update: check state of connections every 3 seconds
-let delay_count = 0;
-let last_teamspeak_status = false;
-let last_obs_status = false;
+// Polled every STATE_POLL_MS
 async function checkConnectionState() {
-    const state = await apiFetch('state');
-    if (!state) return;
+    const state = await apiFetch('state', {}, 'silent');
 
-    // Checks key cases exactly matching your specs: "teamspeak_connected" and "OBS_connected"
-    if (state.hasOwnProperty('teamspeak_connected')) {
-        if (delay_count === 0 || (last_teamspeak_status !== state.teamspeak_connected)) {
-            last_teamspeak_status = state.teamspeak_connected;
-            updateStatusMarker('ts_status', state.teamspeak_connected);
-            if (state.teamspeak_connected && document.getElementById("teamspeak_api").value === "") {
+    if (!state) {
+        // Only tell the user once per outage instead of every poll
+        if (!stateErrorShown) {
+            stateErrorShown = true;
+            showError('Could not reach the server. Retrying...', 'Connection problem', true);
+        }
+        return;
+    }
+    stateErrorShown = false;
+
+    for (const service of Object.values(SERVICES)) {
+        const isConnected = state[service.stateKey];
+        if (isConnected === undefined) continue;
+
+        // While settling after an action, only react to real changes
+        if (settlePolls === 0 || service.connected !== isConnected) {
+            service.connected = isConnected;
+            setServiceStatus(service, isConnected ? 'connected' : 'disconnected');
+
+            // The TeamSpeak API token only exists once the client has authorized us
+            if (service === SERVICES.teamspeak && isConnected && $('teamspeak_api').value === '') {
                 await loadSettings();
             }
         }
     }
-    if (state.hasOwnProperty('OBS_connected')) {
-        if (delay_count === 0 || last_obs_status !== state.OBS_connected) {
-            last_obs_status = state.OBS_connected;
-            updateStatusMarker('obs_status', state.OBS_connected);
-        }
-    }
-    if (delay_count > 0) {
-        delay_count --;
-    }
+
+    if (settlePolls > 0) settlePolls--;
 }
 
-async function toggleAutoConnect() {
-    const toggle = document.getElementById('autoconnect');
-
-    if (!toggle) return;
-
-    await apiFetch('toggle_autoconnect', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ "value": toggle.checked })
-    });
-
-    toggleConnectButtons(toggle.checked);
-    if (toggle.checked) {
-        setMarkerToConnecting('ts_status');
-        setMarkerToConnecting('obs_status');
-        delay_count = 3;
-        warnTemaSpeak();
-    }
-}
-
-async function toggleStartStopSpeakingAnimation(name) {
-    const toggle = document.getElementById(name);
-    if (!toggle) return;
-
-    await apiFetch(name, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ "value": toggle.checked })
-    });
-}
-
-// Toggle blinking on demand endpoint caller
-async function toggleBlinking() {
-    const toggle = document.getElementById('blinking_enabled');
-    if (!toggle) return;
-
-    await apiFetch('set_blinking', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ "value": toggle.checked })
-    });
-
-    hideOrShowBlinkingSliders(!toggle.checked);
-}
-
-function setMuteBehaviorText(value) {
-    const infoText = document.getElementById('user_mute_behavior_text');
-    if (!infoText) return;
-    infoText.innerText = value ? "Left" : "Muted";
-}
-
-async function checkMutedBehavior() {
-    const toggle = document.getElementById('user_mute_behavior');
-    if (!toggle) return;
-
-    setMuteBehaviorText(toggle.checked);
-
-    await apiFetch('set_user_mute_behavior', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ "value": toggle.checked })
-    });
-}
-
-async function toggleMuteBehavior() {
-    const toggle = document.getElementById('user_mute_behavior');
-    if (!toggle) return;
-    toggle.checked = !toggle.checked;
-    await checkMutedBehavior();
-}
-
-function hideOrShowBlinkingSliders(hide) {
-    const blinkingToggleGrid = document.getElementById("blinking-form-grid");
-    if (!blinkingToggleGrid) return;
-
-    if (hide) {
-        blinkingToggleGrid.classList.add("hidden");
-    } else {
-        blinkingToggleGrid.classList.remove("hidden");
-    }
-}
-
-// Toggle button visibilities depending on autoconnect state
-function toggleConnectButtons(isAutoConnect) {
-    const btnAll = document.getElementById('btnConnectAll');
-    const btnTS = document.getElementById('btnConnectTS');
-    const btnOBS = document.getElementById('btnConnectOBS');
-
-    if (!btnAll || !btnTS || !btnOBS) return;
-
-    if (isAutoConnect) {
-        btnAll.style.display = 'block';
-        btnTS.style.display = 'none';
-        btnOBS.style.display = 'none';
-    } else {
-        btnAll.style.display = 'none';
-        btnTS.style.display = 'block';
-        btnOBS.style.display = 'block';
-    }
-}
-
-function setMarkerToConnecting(elementId, isDisconnecting=false) {
-    const marker = document.getElementById(elementId);
-    if (!marker) return;
-
-    const textSpan = marker.querySelector('.status-text');
-    marker.classList.remove('status-disconnected', 'status-connected');
-    marker.classList.add('status-connecting');
-    if (textSpan) textSpan.textContent = isDisconnecting ? "Disconnecting..." : 'Connecting...';
-
-    if (elementId === "ts_status") {
-        document.getElementById('btnConnectTS').disabled = true;
-    } else {
-        document.getElementById('btnConnectOBS').disabled = true;
-    }
-}
-
-// 4. Action button handlers for triggering connection flows
-async function connectAllConnections() {
-    const btn = document.getElementById('btnConnectAll');
-    if (btn) btn.disabled = true;
-    setMarkerToConnecting('ts_status');
-    setMarkerToConnecting('obs_status');
-
-    await apiFetch('connect_all', { method: 'POST' });
-
-    if (btn) btn.disabled = false;
-    delay_count = 3;
+async function refreshStateAfterAction() {
+    settlePolls = SETTLE_POLLS;
     await checkConnectionState();
 }
 
-function warnTemaSpeak() {
-    if (document.getElementById("teamspeak_api").value === "") {
-        showError("Please authorize the application in TeamSpeak 6", "Warning", true);
+/* ==========================================================================
+   Connection actions
+   ========================================================================== */
+function warnTeamSpeakAuth() {
+    if ($('teamspeak_api').value === '') {
+        showError('Please authorize the application in TeamSpeak 6', 'Warning', true);
     }
+}
+
+async function connectAllConnections() {
+    Object.values(SERVICES).forEach((service) => setServiceStatus(service, 'connecting'));
+    await apiPost('connect_all', undefined, { button: 'btnConnectAll' });
+    await refreshStateAfterAction();
 }
 
 async function connectToTeamspeak() {
-    if (last_teamspeak_status) return;
-    warnTemaSpeak();
+    const service = SERVICES.teamspeak;
+    if (service.connected) return;
 
-    const btn = document.getElementById('btnConnectTS');
-    if (btn) btn.disabled = true;
-    setMarkerToConnecting('ts_status');
-
-    await apiFetch('connect_teamspeak', { method: 'POST' });
-
-    if (btn) btn.disabled = false;
-    delay_count = 3;
-    await checkConnectionState();
+    warnTeamSpeakAuth();
+    setServiceStatus(service, 'connecting');
+    await apiPost('connect_teamspeak', undefined, { button: service.connectButton });
+    await refreshStateAfterAction();
 }
 
 async function connectToOBS() {
-    if (last_obs_status) return;
-    const btn = document.getElementById('btnConnectOBS');
-    if (btn) btn.disabled = true;
-    setMarkerToConnecting('obs_status');
+    const service = SERVICES.obs;
+    if (service.connected) return;
 
-    await apiFetch('connect_obs', { method: 'POST' });
-
-    if (btn) btn.disabled = false;
-    delay_count = 3;
-    await checkConnectionState();
+    setServiceStatus(service, 'connecting');
+    await apiPost('connect_obs', undefined, { button: service.connectButton });
+    await refreshStateAfterAction();
 }
 
-// Optional helper for the Stop All action
 async function stopAllConnections() {
-    const btn = document.getElementById('btnStop');
-    if (btn) btn.disabled = true;
-
-    // Set both to connecting/waiting visual patterns while closing
-    if (last_teamspeak_status) setMarkerToConnecting('ts_status', true);
-    if (last_obs_status) setMarkerToConnecting('obs_status', true);
-
-    await apiFetch("stop_all", { method: 'POST' });
-
-    if (btn) btn.disabled = false;
-    delay_count = 3;
-    await checkConnectionState();
+    Object.values(SERVICES).forEach((service) => {
+        if (service.connected) setServiceStatus(service, 'disconnecting');
+    });
+    await apiPost('stop_all', undefined, { button: 'btnStop' });
+    await refreshStateAfterAction();
 }
 
-function showError(message, title, temporary=false) {
-    const popup = document.getElementById('errorPopup');
-    const msgTitle = document.getElementById('errorPopupTitle');
-    const msgElement = document.getElementById('errorMessage');
+// Show one "Connect All" button when auto-connect is on, otherwise one button per service
+function toggleConnectButtons(isAutoConnect) {
+    $('btnConnectAll')?.classList.toggle('hidden', !isAutoConnect);
+    $('btnConnectTS')?.classList.toggle('hidden', isAutoConnect);
+    $('btnConnectOBS')?.classList.toggle('hidden', isAutoConnect);
+}
 
-    if (!popup || !msgElement || !msgTitle) return;
+/* ==========================================================================
+   Toggles (switches that save immediately)
+   ========================================================================== */
+// Sends the switch's new value. If the server rejects it, the switch is put back.
+async function postToggle(endpoint, toggle) {
+    const result = await apiPost(endpoint, { value: toggle.checked });
+    if (result !== null) return true;
 
-    msgTitle.textContent = title;
-    msgElement.textContent = message;
+    toggle.checked = !toggle.checked;
+    return false;
+}
 
-    popup.classList.add('show');
+async function toggleAutoConnect() {
+    const toggle = $('autoconnect');
+    const saved = await postToggle('toggle_autoconnect', toggle);
 
-    // Auto-dismiss after 10 seconds (optional)
-    if (temporary) {
-        setTimeout(() => {
-            popup.classList.remove('show');
-        }, 10000);
+    toggleConnectButtons(toggle.checked);
+    if (saved && toggle.checked) {
+        Object.values(SERVICES).forEach((service) => setServiceStatus(service, 'connecting'));
+        settlePolls = SETTLE_POLLS;
+        warnTeamSpeakAuth();
     }
 }
 
-function openTeamspeakDiagnostics() {
-    window.open("/teamspeak");
+async function toggleBlinking() {
+    const toggle = $('blinking_enabled');
+    await postToggle('set_blinking', toggle);
+    setBlinkingSlidersVisible(toggle.checked);
 }
 
-function openObsDiagnostics() {
-    window.open("/obs");
+function setBlinkingSlidersVisible(visible) {
+    $('blinking-form-grid')?.classList.toggle('hidden', !visible);
 }
 
-function animateButtonToggleHide(buttonName, gridName) {
-    const button = document.getElementById(buttonName);
-    const grid = document.getElementById(gridName);
-
-    if (!button || !grid) return;
-
-    if (button.classList.contains("show")) {
-        button.classList.remove("show");
-        button.classList.add("hide");
-
-        grid.classList.remove("hidden");
-    } else {
-        button.classList.add("show");
-        button.classList.remove("hide");
-
-        grid.classList.add("hidden");
-    }
+function setMuteBehaviorText(leaves) {
+    const text = $('user_mute_behavior_text');
+    if (text) text.textContent = leaves ? 'Left' : 'Muted';
 }
 
-// Initialization and Event Listeners linking everything once the document loaded
+async function onMuteBehaviorChange() {
+    const toggle = $('user_mute_behavior');
+    setMuteBehaviorText(toggle.checked);
+    await postToggle('set_user_mute_behavior', toggle);
+    setMuteBehaviorText(toggle.checked);
+}
+
+function toggleMuteBehavior() {
+    const toggle = $('user_mute_behavior');
+    toggle.checked = !toggle.checked;
+    return onMuteBehaviorChange();
+}
+
+/* ==========================================================================
+   Startup
+   ========================================================================== */
 document.addEventListener('DOMContentLoaded', () => {
-    // Populate form data on entry
-    loadSettings().then();
-
-    // Setup multi-range visual callbacks
+    initSectionToggles();
     initSliders();
 
-    // Setup initial connection state check, then run every 3000ms (3 seconds)
-    checkConnectionState().then();
-    setInterval(checkConnectionState, 3000);
+    on('configForm', 'submit', (event) => event.preventDefault());
+    on('btnSave', 'click', saveSettings);
+    on('btnConnectAll', 'click', connectAllConnections);
+    on('btnConnectTS', 'click', connectToTeamspeak);
+    on('btnConnectOBS', 'click', connectToOBS);
+    on('btnStop', 'click', stopAllConnections);
+    on('ts_status', 'click', () => window.open(TEAMSPEAK_URL));
+    on('obs_status', 'click', () => window.open(OBS_URL));
+
+    on('autoconnect', 'change', toggleAutoConnect);
+    on('blinking_enabled', 'change', toggleBlinking);
+    on('user_mute_behavior', 'change', onMuteBehaviorChange);
+    on('user_mute_behavior_text', 'click', toggleMuteBehavior);
+    ['start_speaking_animation', 'stop_speaking_animation'].forEach((id) => {
+        // These switches post to an endpoint named after their id
+        on(id, 'change', () => postToggle(id, $(id)));
+    });
+
+    loadSettings({ initial: true });
+    startPolling(checkConnectionState, STATE_POLL_MS);
 });

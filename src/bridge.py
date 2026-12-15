@@ -137,6 +137,9 @@ class Bridge:
             get_groups_callback=self.get_groups,
             set_group_callback=self.set_group,
             get_current_group_callback=self.get_current_group,
+            create_new_group_callback=self.create_new_group,
+            new_scene_callback=self.create_scene,
+            ts_re_init_callback=self.ts_reinit,
             version=self.version,
             host=self.settings.host,
             port=self.settings.port
@@ -317,6 +320,16 @@ class Bridge:
         self.logger.trace(f"Setting state to {target_state}")
         await self.obs_connector.set_user_to(user, target_state)
 
+    @async_log_wrapped
+    async def create_new_group(self, target_user: str, group_name: str) -> None:
+        self.logger.info(f"Creating new group for {target_user}")
+        await self.obs_connector.request_copy(target_user=target_user, new_group_name=group_name)
+        while self.obs_connector.copy_request.is_set:
+            await sleep(0.3)
+        self.logger.debug(f"New group {'successfully created' if self.obs_connector.copy_request.last_result else 'creation failed'}")
+        if not self.obs_connector.copy_request.last_result:
+            raise Exception(f"Could not create new group {group_name} for {target_user}") if self.obs_connector.copy_request.last_thrown is None else self.obs_connector.copy_request.last_thrown
+
     def stop_all(self) -> None:
         self.stop_event.set()
         self.logger.trace("Stop event set")
@@ -343,10 +356,28 @@ class Bridge:
         self.closed = True
         self.logger.debug("All processes closed!")
 
+    async def ts_reinit(self) -> None:
+        self.team_speak_6_connector.close()
+        while not self.team_speak_6_connector.stopped.is_set():
+            await sleep(0.5)
+        await self.connect_to_teamspeak()
+
     def get_ts_user_map(self) -> dict:
         if not self.team_speak_6_connector.is_connected:
             raise KnownError("TeamSpeak not connected", 503)
-        return self.team_speak_6_connector.get_user_map()
+        user_map = self.team_speak_6_connector.get_user_map()
+        for user in user_map["users"]:
+            user["valid"] = self.obs_connector.user_scenes.get(user["name"], None) is not None if self.obs_connector.is_connected else None
+        return user_map
+
+    async def create_scene(self, user_name: str) -> None:
+        self.logger.info(f"Creating new scene for {user_name}")
+        await self.obs_connector.request_new_scene_for(user_name=user_name)
+        while self.obs_connector.create_event.is_set:
+            await sleep(0.3)
+        self.logger.debug(f"New scene creation finished for {user_name}")
+        if self.obs_connector.create_event.last_thrown is not None:
+            raise Exception(f"Could not create new scene for {user_name}") from self.obs_connector.create_event.last_thrown
 
     def get_obs_scene_map(self) -> dict:
         if not self.obs_connector.is_connected:

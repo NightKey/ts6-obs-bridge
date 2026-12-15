@@ -58,6 +58,13 @@ When connected you will be able to click on the "CONNECTED" marker to open a dia
 
 ![teamspeak_page](resources/teamspeak_page.png)
 
+On the page, you can re-initialize the teams speak connection if needed. 
+
+![teamspeak_new_user](resources/teamspeak_new_user.png)
+
+When a user has no scene in OBS, but is present on team speak, instead of a state badge, there will be a button to create a scene for the user. 
+The new scene will contain all the items the app can handle listed under the [OBS](#obs) section with the recommended naming.
+
 ## OBS
 In OBS you will need to create a scene for every user with the name `ts6-obs-[USERNAME]` Where `[USERNAME]` should be the exact username on Team Speak.
 Under this scene you can set up the following sources:
@@ -97,3 +104,22 @@ The inactive marker will change, when the user connects to your room on Team Spe
 The `queue` shows how many requests are waiting to be red by the connector for diagnostics porpoises.
 
 The reload button will re-initialize the OBS connection, re-loading all available scenes.
+
+### New group
+For having different groups for users, you can click on the "+" button next to the group selector to add a new group.
+
+![obs_new_group](resources/obs_new_group.png)
+
+If a user does not have a group, a crossed icon will be shown.
+
+![obs_only_default](resources/obs_only_default.png)
+
+By clicking on it, we can create a new group for them with the selected group name.
+The group will be visible in OBS with the "default" group's images.
+
+![obs_new_group_added](resources/obs_new_group_added.png)
+
+> [!INFO]
+> The creation of a new group always uses the default group as a starting point
+
+On an error during copying the default scene items, the error will be shown and the potentially created bad copies will be deleted automatically.

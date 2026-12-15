@@ -10,6 +10,7 @@ from .. import UserStatus
 class SceneItem:
     itemId: int
     itemName: str
+    actual_name: str
     enabled: bool
     alert_on_blinking_callback: Callable[..., None] = field(default=None)
     enable_change: datetime = field(default_factory=datetime.now)

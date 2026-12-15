@@ -1,8 +1,7 @@
 /* ==========================================================================
-   1. GLOBAL VARIABLES & COLOR PALETTE
+   1. VARIABLES & COLOR PALETTE
    ========================================================================== */
 :root {
-    /* Requested Color Palette Constants */
     --color-main-dark: #2E3444;
     --color-main-light: #5A6585;
     --color-sec-dark: #174F75;
@@ -11,21 +10,20 @@
     --color-special-light: #C9BCBD;
     --color-highlight: #900504;
 
-    /* Strict Functional Status Markers */
+    /* Functional status colors */
     --status-green: #2ecc71;
     --status-red: #e74c3c;
     --status-yellow: #f1c40f;
 
-    /* Theme Layout Mappings */
+    /* Theme mappings */
     --bg-app: var(--color-main-dark);
-    --bg-card: rgba(23, 79, 117, 0.15);
     --border-subtle: rgba(165, 201, 226, 0.15);
     --text-primary: #ffffff;
     --text-muted: var(--color-special-light);
 }
 
 /* ==========================================================================
-   2. MAIN DASHBOARD PAGE LAYOUT (Aligns to your provided HTML)
+   2. BASE
    ========================================================================== */
 * {
     box-sizing: border-box;
@@ -43,67 +41,137 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    overflow: auto;
-}
-
-/* Dashboard Container Block */
-.dashboard-container {
-    width: 100%;
-    max-width: 800px;
-    background-color: rgba(90, 101, 133, 0.08);
-    border: 1px solid var(--border-subtle);
-    border-radius: 16px;
-    padding: 1.5rem;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
-}
-
-.dashboard-header {
-    margin-bottom: 0.5rem;
-    border-bottom: 1px solid var(--border-subtle);
-    padding-bottom: 0.5rem;
-    position: relative;
-}
-
-.dashboard-header h1 {
-    color: var(--color-sec-light);
-    font-size: 2.25rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    margin-bottom: 0.5rem;
-}
-
-.dashboard-header #webui-settings {
-    position: absolute;
-    top: 0;
-    right: 0;
-}
-
-.dashboard-header .subtitle {
-    color: var(--text-muted);
-    font-size: 1rem;
-}
-
-.dashboard-header .attributions {
-    font-size: 0.8rem;
 }
 
 a {
     color: var(--color-sec-light);
 }
 
-a:visited {
-    color: var(--color-sec-dark);
+label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-sec-light);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
 }
 
-/* Sections Inside Form */
+.hidden {
+    display: none !important;
+}
+
+.clickable {
+    cursor: pointer;
+}
+
+.info {
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--color-sec-light);
+}
+
+.icon {
+    width: 24px;
+    height: 24px;
+    color: var(--color-sec-light);
+}
+
+/* ==========================================================================
+   3. PAGE SHELL (shared by every page)
+   <div class="dashboard-container [dashboard-container--widget]">
+       <header class="dashboard-header">...</header>
+       <div class="dashboard-body">...</div>
+   ========================================================================== */
+.dashboard-container {
+    width: 100%;
+    max-width: 800px;
+    background-color: rgba(90, 101, 133, 0.08);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+}
+
+/* Narrower variant for the TeamSpeak / OBS widget pages */
+.dashboard-container--widget {
+    max-width: 600px;
+}
+
+.dashboard-header {
+    padding: 1.25rem 1.5rem;
+    background: linear-gradient(135deg, var(--color-sec-dark), rgba(23, 79, 117, 0.4));
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 16px 16px 0 0;
+}
+
+.dashboard-header h1 {
+    color: var(--text-primary);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.dashboard-header .subtitle {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    margin-top: 0.25rem;
+}
+
+.dashboard-header .attributions {
+    font-size: 0.8rem;
+    margin-top: 0.5rem;
+}
+
+.dashboard-header .form-group {
+    margin-top: 0.25rem;
+}
+
+.dashboard-body {
+    padding: 1rem 1.5rem 1.5rem;
+}
+
+.header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.header-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.after-controls {
+    display: flex;
+    align-items: stretch;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.after-controls label {
+    align-self: center;
+    white-space: nowrap;
+}
+
+.after-controls select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+}
+
+.icon-link {
+    display: flex;
+}
+
+/* ==========================================================================
+   4. SECTIONS & FORMS
+   ========================================================================== */
 .config-section {
     background-color: rgba(23, 79, 117, 0.1);
     border: 1px solid rgba(165, 201, 226, 0.1);
     border-radius: 12px;
     padding: 0.75rem;
     margin-bottom: 0.75rem;
-    transition-duration: 1s;
-    transition-property: height;
 }
 
 .section-title-container {
@@ -116,7 +184,6 @@ a:visited {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: #ffffff;
 }
 
 .section-title h2 {
@@ -125,19 +192,12 @@ a:visited {
     color: #ffffff;
 }
 
-.icon {
-    width: 24px;
-    height: 24px;
-    color: var(--color-sec-light);
-}
-
-/* Form Layout Grids */
 .form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     gap: 1.25rem;
-    margin-bottom: 0.5rem;
     margin-top: 0.75rem;
+    margin-bottom: 0.5rem;
     border-top: 1px solid rgba(165, 201, 226, 0.1);
     padding-top: 0.75rem;
 }
@@ -158,21 +218,6 @@ a:visited {
     padding: 0.3rem;
 }
 
-label {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--color-sec-light);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-span {
-    font-weight: 500;
-    color: var(--color-sec-light);
-    letter-spacing: 0.02em;
-}
-
-/* Input Fields styling using Lighter Main Color */
 .form-input {
     background-color: rgba(46, 52, 68, 0.6);
     border: 1px solid var(--color-main-light);
@@ -197,40 +242,87 @@ span {
     opacity: 0.7;
 }
 
-/* Status Markers for Connections */
-.status-marker {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    padding: 4px 10px;
-    border-radius: 20px;
-    background-color: rgba(0, 0, 0, 0.2);
+/* Collapsible section toggle (the ">" button) */
+.hide-button {
+    color: var(--color-sec-light);
+    cursor: pointer;
+    border-radius: 8px;
+    background: var(--color-main-dark);
+    border: 1px solid var(--border-subtle);
+    padding: 0.3rem 0.8rem;
 }
 
-.status-marker:hover {
-    background-color: rgba(0, 0, 0, 0.5);
-    cursor: context-menu;
+.hide-button:hover {
+    background: var(--color-main-light);
 }
 
-.status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+.hide-button.expanded {
+    rotate: 90deg;
+    padding: 0.4rem 0.7rem;
 }
 
-.status-connected { color: var(--status-green); }
-.status-connected .status-dot { background-color: var(--status-green); }
+/* ---- Native <select> ---- */
+select {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    font-family: inherit;
+    font-size: 0.95rem;
+    color: #ffffff;
+    color-scheme: dark;
+    background-color: rgba(46, 52, 68, 0.6);
+    border: 1px solid var(--color-main-light);
+    border-radius: 6px;
+    padding: 0.75rem 2.75rem 0.75rem 1rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A5C9E2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 18px 18px;
+}
 
-.status-connecting { color: var(--status-yellow); }
-.status-connecting .status-dot { background-color: var(--status-yellow); }
+select:hover:not(:disabled) {
+    background-color: rgba(46, 52, 68, 0.85);
+    border-color: rgba(165, 201, 226, 0.5);
+}
 
-.status-disconnected { color: var(--color-special-light); }
-.status-disconnected .status-dot { background-color: var(--status-red); }
+select:focus {
+    outline: none;
+    border-color: var(--color-sec-light);
+    box-shadow: 0 0 0 3px rgba(165, 201, 226, 0.15);
+}
 
-/* Dashboard Actions Footer Buttons */
+select:disabled {
+    background-color: rgba(46, 52, 68, 0.9);
+    border-color: rgba(90, 101, 133, 0.3);
+    color: var(--color-special-light);
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+select:user-invalid {
+    border-color: var(--status-red);
+}
+
+select option {
+    background-color: var(--color-main-dark);
+    color: #ffffff;
+    padding: 0.5rem 0.75rem;
+}
+
+select option:hover,
+select option:focus {
+    background-color: var(--color-main-light);
+}
+
+select option:checked {
+    background-color: var(--color-sec-dark);
+}
+
+/* ==========================================================================
+   5. BUTTONS (+ loading state)
+   ========================================================================== */
 .action-footer {
     display: flex;
     flex-direction: column;
@@ -262,67 +354,599 @@ span {
     text-align: center;
 }
 
+.btn:disabled:not(.is-loading) {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .btn-primary {
+    --spinner-color: #ffffff;
     background-color: var(--color-sec-dark);
     color: #ffffff;
     border-color: rgba(165, 201, 226, 0.2);
     width: 100%;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
     background-color: #1f6494;
     transform: translateY(-1px);
 }
 
 .btn-secondary {
-    background-color: rgba(90, 101, 133, 0.2);
+    background-color: var(--color-main-dark);
     color: var(--color-sec-light);
     border-color: rgba(165, 201, 226, 0.2);
     flex: 1;
     min-width: 140px;
 }
 
-.btn-secondary:hover {
-    background-color: rgba(90, 101, 133, 0.4);
+.btn-secondary:hover:not(:disabled) {
+    filter: brightness(85%);
     color: #ffffff;
 }
 
 .btn-danger {
-    background-color: var(--color-highlight); /* Highlight Color #900504 */
+    --spinner-color: #ffffff;
+    background-color: var(--color-highlight);
     color: #ffffff;
 }
 
-.btn-danger:hover {
+.btn-danger:hover:not(:disabled) {
     filter: brightness(1.2);
     transform: translateY(-1px);
 }
 
-/* Error Popup Core Styles */
-.error-popup-container {
-    position: fixed;
-    top: 40%;
-    right: 40%;
-    z-index: 1000;
-    max-width: 400px;
-    width: calc(100% - 48px);
+/* Small square-ish buttons: refresh (↻) and "new group" (+) */
+.btn-icon {
+    flex: none;
+    min-width: 0;
+    padding: 4px 10px;
+    font-size: 0.85rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 
-    /* Hidden by default, handles smooth transitions */
+.after-controls .btn-icon {
+    padding: 0 0.9rem;
+    font-size: 1.1rem;
+}
+
+/* Loading state: label is hidden (so the width doesn't jump) and a spinner
+   is drawn on top. Toggled by setButtonLoading() in common.js. */
+.btn.is-loading,
+.status-badge.is-loading {
+    position: relative;
+    color: transparent !important;
+    cursor: progress;
+    pointer-events: none;
+}
+
+.btn.is-loading::after,
+.status-badge.is-loading::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1.1em;
+    height: 1.1em;
+    margin: -0.55em 0 0 -0.55em;
+    border: 2px solid var(--spinner-color, var(--color-sec-light));
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+
+/* Elements that can't show a spinner pulse instead */
+.crossed-out.is-loading {
+    animation: modern-pulse 0.8s ease infinite;
+    pointer-events: none;
+}
+
+select.is-loading {
+    opacity: 0.6;
+    cursor: progress;
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   6. STATUS INDICATORS
+   ========================================================================== */
+/* Connection markers on the dashboard */
+.status-marker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background-color: rgba(0, 0, 0, 0.2);
+}
+
+.status-marker:hover {
+    background-color: rgba(0, 0, 0, 0.5);
+    cursor: context-menu;
+}
+
+.status-text {
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--color-sec-light);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.status-connected .status-dot { background-color: var(--status-green); }
+.status-connecting .status-dot { background-color: var(--status-yellow); }
+.status-disconnected .status-dot { background-color: var(--status-red); }
+
+/* Live indicator on the widget pages */
+#live-indicator {
+    display: flex;
+    align-items: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-sec-light);
+    background-color: rgba(255, 255, 255, 0.1);
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+
+#live-indicator::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: modern-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+#live-indicator.connected::before { background-color: var(--status-green); }
+#live-indicator.connecting::before,
+#live-indicator.disconnected::before { background-color: var(--status-yellow); }
+#live-indicator.failed::before { background-color: var(--status-red); }
+
+.queue-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-sec-light);
+    background-color: rgba(0, 0, 0, 0.2);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+}
+
+.queue-count {
+    font-size: 0.85rem;
+    transition: color 0.2s ease;
+}
+
+.queue-normal { color: var(--status-green); }
+.queue-warning { color: var(--status-red); }
+
+/* ==========================================================================
+   7. USER / SCENE LISTS (TeamSpeak & OBS pages)
+   ========================================================================== */
+.user-list {
+    list-style: none;
+    max-height: 450px;
+    overflow-y: auto;
+    padding: 0.75rem;
+}
+
+.user-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.5rem;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.02);
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.scene-info {
+    width: 75%;
+}
+
+.user-details {
+    display: flex;
+    flex-direction: column;
+}
+
+.user-name {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--color-sec-light);
+}
+
+.user-id {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.avatar {
+    border-radius: 10px;
+    padding: 0.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    border: 2px solid var(--color-main-light);
+    color: var(--color-main-light);
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.status-badge {
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    color: var(--color-sec-light);
+}
+
+.user-item .status-badge {
+    margin-left: 0.3rem;
+}
+
+.empty-state {
+    list-style: none;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    color: var(--status-red);
+    font-size: 0.9rem;
+}
+
+/* Present / speaking (green) */
+.user-item.status-present,
+.user-item.status-speaking {
+    background-color: rgba(46, 204, 113, 0.06);
+    border-color: rgba(46, 204, 113, 0.15);
+}
+.user-item.status-present .avatar,
+.user-item.status-speaking .avatar {
+    border-color: var(--status-green);
+    color: var(--status-green);
+    background-color: rgba(46, 204, 113, 0.1);
+}
+.user-item.status-present .avatar .user-name,
+.user-item.status-speaking .avatar .user-name {
+    color: #ffffff;
+}
+.user-item.status-present .status-badge,
+.user-item.status-speaking .status-badge {
+    background-color: rgba(46, 204, 113, 0.15);
+    color: var(--status-green);
+}
+
+/* Muted (red + highlight color) */
+.user-item.status-muted .avatar {
+    border-color: var(--status-red);
+    color: var(--status-red);
+}
+.user-item.status-muted .status-badge {
+    background-color: var(--color-highlight);
+    color: #ffffff;
+}
+
+/* Left / inactive (muted special tones) */
+.user-item.status-left {
+    opacity: 0.45;
+}
+.user-item.status-left .avatar {
+    border-color: var(--color-special-dark);
+    color: var(--color-special-dark);
+}
+.user-item.status-left .status-badge {
+    background-color: rgba(105, 81, 99, 0.2);
+    color: var(--color-special-light);
+}
+
+/* OBS scene sources */
+.scene-sources {
+    margin-top: 0.6rem;
+    padding-left: 0.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.source-tag {
+    font-size: 0.65rem;
+    font-weight: 500;
+    background-color: var(--color-main-dark);
+    color: var(--color-special-light);
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+}
+
+.source-tag--off {
+    opacity: 0.4;
+    border-style: dashed;
+}
+
+.source-tag--empty {
+    font-style: italic;
+}
+
+/* Circle-with-slash icon: "this scene isn't in the current group" */
+.crossed-out {
+    --cross-color: var(--status-red);
+    --cross-width: 2px;
+    --cross-gap: 3px;
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+}
+
+.crossed-out::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--cross-gap) * -1);
+    border: var(--cross-width) solid var(--cross-color);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.crossed-out::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(100% + var(--cross-gap) * 2);
+    height: var(--cross-width);
+    background-color: var(--cross-color);
+    border-radius: var(--cross-width);
+    transform: translate(-50%, -50%) rotate(45deg);
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   8. SWITCH, SLIDERS, TOOLTIP
+   ========================================================================== */
+.switch-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: var(--color-sec-light);
+    transition: 0.3s;
+    border-radius: 24px;
+}
+
+.slider::before {
+    position: absolute;
+    content: '';
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.3s;
+    border-radius: 50%;
+}
+
+input:checked + .slider {
+    background-color: var(--color-sec-dark);
+}
+
+input:checked + .slider::before {
+    transform: translateX(20px);
+}
+
+.slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.25rem;
+}
+
+.slider-badge {
+    background-color: var(--color-main-dark);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(165, 201, 226, 0.2);
+}
+
+.slider-track-container,
+.range-slider-container {
+    position: relative;
+    width: 100%;
+    height: 30px;
+    display: flex;
+    align-items: center;
+}
+
+.custom-slider,
+.range-input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    background: transparent;
+    outline: none;
+}
+
+.custom-slider::-webkit-slider-runnable-track,
+.custom-slider::-moz-range-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(90, 101, 133, 0.4);
+    border-radius: 3px;
+    border: none;
+}
+
+/* Two overlapping range inputs: only the thumbs react to the pointer */
+.range-slider-track {
+    position: absolute;
+    width: 100%;
+    height: 6px;
+    background: rgba(90, 101, 133, 0.4);
+    border-radius: 3px;
+    z-index: 1;
+}
+
+.range-input {
+    position: absolute;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.custom-slider::-webkit-slider-thumb,
+.range-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    pointer-events: auto;
+    position: relative;
+    z-index: 3;
+    height: 18px;
+    width: 18px;
+    border-radius: 50%;
+    background: var(--color-sec-light);
+    border: 2px solid var(--color-sec-dark);
+    cursor: pointer;
+    margin-top: -6px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+    transition: background 0.1s ease, transform 0.1s ease;
+}
+
+.custom-slider::-webkit-slider-thumb:hover,
+.range-input::-webkit-slider-thumb:hover {
+    background: #ffffff;
+    transform: scale(1.1);
+}
+
+.custom-slider::-moz-range-thumb,
+.range-input::-moz-range-thumb {
+    pointer-events: auto;
+    height: 16px;
+    width: 16px;
+    border-radius: 50%;
+    background: var(--color-sec-light);
+    border: 2px solid var(--color-sec-dark);
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+}
+
+.tooltip {
+    position: relative;
+    display: inline-block;
+}
+
+.tooltip .tooltip-text {
+    visibility: hidden;
+    opacity: 0;
+    width: min(30rem, 85vw);
+    background-color: var(--color-main-dark);
+    color: #fff;
+    padding: 5px;
+    border-radius: 6px;
+    text-transform: none;
+    letter-spacing: normal;
+    position: absolute;
+    z-index: 1;
+    bottom: 125%;
+    left: 0;
+    transition: opacity 0.3s;
+    box-shadow: 0 2px 3px var(--color-sec-light);
+}
+
+.tooltip .tooltip-text::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 1.5rem;
+    border-width: 5px;
+    border-style: solid;
+    border-color: var(--color-main-dark) transparent transparent transparent;
+}
+
+.tooltip:hover .tooltip-text {
+    visibility: visible;
+    opacity: 1;
+}
+
+/* ==========================================================================
+   9. POPUPS (error popup is created by common.js; group popup is in obs.html)
+   ========================================================================== */
+.error-popup-container,
+.popup-container {
+    position: fixed;
+    left: 50%;
+    z-index: 1000;
+    width: min(400px, calc(100% - 2rem));
+}
+
+.error-popup-container {
+    top: 30%;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(-20px);
+    transform: translate(-50%, -20px);
     transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
 }
 
-/* Class added by JS to display the alert smoothly */
 .error-popup-container.show {
     opacity: 1;
     visibility: visible;
-    transform: translateY(0);
+    transform: translate(-50%, 0);
 }
 
 .error-popup-content {
     background-color: var(--color-special-dark);
-    border: 1px solid var(--color-special-light); /* Bright red border */
+    border: 1px solid var(--color-special-light);
     border-radius: 8px;
     padding: 16px;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
@@ -371,732 +995,62 @@ span {
     font-size: 13px;
     line-height: 1.5;
     text-align: center;
-    color: #cbd5e1; /* Clear readable description */
+    color: #cbd5e1;
+    white-space: pre-line;
 }
 
-/* Custom slider switch */
-.switch-container {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 15px;
-    margin-top: 10px;
+.popup-container {
+    top: 20%;
+    transform: translateX(-50%);
 }
 
-.switch {
-    position: relative;
-    display: inline-block;
-    width: 44px;
-    height: 24px;
-    flex-shrink: 0;
-}
-
-.switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-}
-
-.slider {
-    position: absolute;
-    cursor: pointer;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: var(--color-sec-light);
-    transition: .3s;
-    border-radius: 24px;
-}
-
-.slider:before {
-    position: absolute;
-    content: "";
-    height: 18px;
-    width: 18px;
-    left: 3px;
-    bottom: 3px;
-    background-color: white;
-    transition: .3s;
-    border-radius: 50%;
-}
-
-input:checked + .slider {
-    background-color: var(--color-sec-dark); /* Adjust to match your theme color if desired */
-}
-
-input:checked + .slider:before {
-    transform: translateX(20px);
-}
-
-/* ==========================================================================
-   3. TEAMSPEAK & OBS WIDGET NAMESPACED THEMING (.voice-widget-theme)
-   ========================================================================== */
-.widget-theme {
+.popup-content {
     background-color: var(--color-main-dark);
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-}
-
-.widget-theme .container {
-    width: 100%;
-    max-width: 500px;
-    background-color: rgba(90, 101, 133, 0.1);
-    backdrop-filter: blur(12px);
     border: 1px solid var(--border-subtle);
-    border-radius: 16px;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
-    overflow: hidden;
-    top: 20px;
-    position: absolute;
-    left: 40%;
+    border-radius: 12px;
+    padding: 1rem;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
 }
 
-.widget-theme .header {
-    padding: 1.25rem 1.5rem;
-    background: linear-gradient(135deg, var(--color-sec-dark), rgba(23, 79, 117, 0.4));
-    border-bottom: 1px solid var(--border-subtle);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
+.popup-header {
+    margin-bottom: 0.75rem;
 }
 
-.widget-theme .header h1 {
-    font-size: 1.15rem;
+.popup-title {
+    font-size: 1.1rem;
     font-weight: 600;
-    color: var(--text-primary);
-}
-
-.widget-theme #live-indicator {
-    display: flex;
-    align-items: center;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-sec-light);
-    background-color: rgba(255, 255, 255, 0.1);
-    padding: 4px 8px;
-    border-radius: 6px;
-}
-
-.widget-theme #live-indicator::before {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    margin-right: 6px;
-    animation: modern-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.widget-theme #live-indicator.connected::before {
-    background-color: var(--status-green);
-}
-
-.widget-theme #live-indicator.disconnected::before {
-    background-color: var(--status-yellow);
-}
-
-.widget-theme #live-indicator.failed::before {
-    background-color: var(--status-red);
-}
-
-.widget-theme .user-list {
-    list-style: none;
-    max-height: 450px;
-    overflow-y: auto;
-    padding: 0.75rem;
-}
-
-.widget-theme .user-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 1rem;
-    margin-bottom: 0.5rem;
-    border-radius: 10px;
-    background-color: rgba(255, 255, 255, 0.02);
-    border: 1px solid transparent;
-    transition: all 0.2s ease;
-}
-
-.widget-theme .user-info {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
-
-.widget-theme .user-details {
-    display: flex;
-    flex-direction: column;
-}
-
-.widget-theme .user-name {
-    font-weight: 600;
-    font-size: 0.95rem;
     color: var(--color-sec-light);
 }
 
-.widget-theme .user-id {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-}
-
-.widget-theme .avatar {
-    border-radius: 10px;
-    padding: 0.3rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 0.8rem;
-    border: 2px solid var(--color-main-light);
-    color: var(--color-main-light);
-    flex-shrink: 0;
-    transition: all 0.2s ease;
-}
-
-.widget-theme .status-badge {
-    font-size: 0.7rem;
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-}
-
-.empty-state {
-    padding: 3rem 1.5rem;
-    text-align: center;
-    color: var(--status-red);
-    font-size: 0.9rem;
-}
-
-.queue-pill {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-sec-light);
-    background-color: rgba(0, 0, 0, 0.2);
-    padding: 4px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--border-subtle);
-}
-
-.queue-count {
-    font-size: 0.85rem;
-    transition: color 0.2s ease;
-}
-
-.hide-button {
-    color: var(--color-sec-light);
-    cursor: pointer;
-    border-radius: 8px;
-    background: var(--color-main-dark);
-    border: 1px solid var(--border-subtle);
-}
-
-.hide-button:hover {
-    background: var(--color-main-light);
-}
-
-.hidden {
-    display: none;
-}
-
-.hide-button.show {
-    rotate: 0deg;
-    padding: 0.3rem 0.8rem;
-}
-
-.hide-button.hide {
-    rotate: 90deg;
-    padding: 0.4rem 0.7rem;
-}
-
-/* Dynamic status coloring managed via our logic thresholds */
-.queue-normal { color: var(--status-green); }
-.queue-warning { color: var(--status-red); }
-
-/* Layout fix for secondary layout adjustments */
-.widget-theme .header-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.widget-theme .after-controls {
-    display: flex;
-    align-items: center;
-    padding-top: 0.5em;
-    flex-basis: 100%;
+.popup-content .connection-actions {
+    margin-top: 0.75rem;
 }
 
 /* ==========================================================================
-   4. STATS-DRIVEN MODIFIERS & STATES (Green / Red / Highlights Mapping)
-   ========================================================================== */
-/* Speaking / Active (Green Status Marker) */
-.widget-theme .user-item.status-present { background-color: rgba(46, 204, 113, 0.06); border-color: rgba(46, 204, 113, 0.15); }
-.widget-theme .user-item.status-present .avatar { border-color: var(--status-green); color: var(--status-green); background-color: rgba(46, 204, 113, 0.1); }
-.widget-theme .user-item.status-present .avatar .user-name { color: #ffffff; }
-.widget-theme .user-item.status-present .status-badge { background-color: rgba(46, 204, 113, 0.15); color: var(--status-green); break-before: always; margin-left: 0.3rem }
-
-/* Muted / Suspended (Red Status Marker + Highlight Palette Color) */
-.widget-theme .user-item.status-muted .avatar { border-color: var(--status-red); color: var(--status-red); }
-.widget-theme .user-item.status-muted .status-badge { background-color: var(--color-highlight); color: #ffffff; break-before: always; margin-left: 0.3rem }
-
-/* Left Channel (Muted Special Dark Tones) */
-.widget-theme .user-item.status-left { opacity: 0.45; }
-.widget-theme .user-item.status-left .avatar { border-color: var(--color-special-dark); color: var(--color-special-dark); }
-.widget-theme .user-item.status-left .status-badge { background-color: rgba(105, 81, 99, 0.2); color: var(--color-special-light); break-before: always; margin-left: 0.3rem }
-
-/* ==========================================================================
-   5. OBS NESTED METADATA EXTENSIONS
-   ========================================================================== */
-.widget-theme .scene-sources {
-    margin-top: 0.6rem;
-    padding-left: 0.25rem;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.widget-theme .source-tag {
-    font-size: 0.65rem;
-    font-weight: 500;
-    background-color: var(--color-main-dark);
-    color: var(--color-special-light);
-    padding: 3px 8px;
-    border-radius: 4px;
-    border: 1px solid var(--border-subtle);
-}
-
-.widget-theme .user-item.status-speaking .source-tag {
-    color: var(--color-sec-light);
-    border-color: rgba(165, 201, 226, 0.25);
-    background-color: rgba(23, 79, 117, 0.3);
-}
-
-/* ==========================================================================
-   6. ANIMATIONS
+   10. ANIMATIONS & RESPONSIVE
    ========================================================================== */
 @keyframes modern-pulse {
     0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: .4; transform: scale(0.92); }
+    50% { opacity: 0.4; transform: scale(0.92); }
 }
 
-/* ==========================================================================
-   7. REFRESH BUTTON UTILITY STYLES
-   ========================================================================== */
-.widget-theme .refresh-btn {
-    padding: 4px 10px;
-    font-size: 0.85rem;
-    min-width: unset;
-    flex: unset;
-    border-radius: 6px;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+@keyframes spin {
+    to { transform: rotate(360deg); }
 }
 
-/* Optional rotation animation when clicked */
-.widget-theme .refresh-btn.spinning {
-    animation: modern-pulse 0.5s ease infinite;
-    opacity: 0.6;
-    pointer-events: none;
+@media (prefers-reduced-motion: reduce) {
+    .btn.is-loading::after,
+    .status-badge.is-loading::after {
+        animation-duration: 2s;
+    }
 }
 
-/* ==========================================================================
-   8. ADDITIONAL REDIRECTION FORM ADJUSTMENTS
-   ========================================================================== */
 @media (max-width: 600px) {
     body {
         padding: 1rem;
-        overflow-y: auto; /* Gracefully allow scrolling if fields pile vertically */
     }
 
     .form-grid {
         grid-template-columns: 1fr;
     }
-}
-
-/* ==========================================================================
-   9. CUSTOM SLIDERS & DOUBLE RANGE COMPONENT
-   ========================================================================== */
-
-.clickable {
-    cursor: pointer;
-}
-
-
-.large {
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-#btnConnectAll {
-    display: none;
-}
-
-/* Slider Header Styling */
-.slider-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.25rem;
-}
-
-.slider-badge {
-    background-color: var(--color-main-dark);
-    color: #ffffff;
-    font-size: 0.8rem;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 4px;
-    border: 1px solid rgba(165, 201, 226, 0.2);
-}
-
-/* Single Slider Container */
-.slider-track-container {
-    position: relative;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    height: 30px;
-}
-
-/* Standardizing Range Input Defaults */
-.custom-slider, .range-input {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    background: transparent;
-    pointer-events: auto;
-    outline: none;
-}
-
-/* Single Track Background Fixed and Visible */
-.custom-slider::-webkit-slider-runnable-track {
-    width: 100%;
-    height: 6px;
-    background: rgba(90, 101, 133, 0.4);
-    border-radius: 3px;
-}
-
-/* Single Thumb Styling */
-.custom-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    height: 18px;
-    width: 18px;
-    border-radius: 50%;
-    background: var(--color-sec-light);
-    border: 2px solid var(--color-sec-dark);
-    cursor: pointer;
-    margin-top: -6px; /* Center thumb vertically on track */
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-    transition: background 0.1s ease, transform 0.1s ease;
-}
-
-.custom-slider::-webkit-slider-thumb:hover {
-    background: #ffffff;
-    transform: scale(1.1);
-}
-
-/* --- Double Range Slider Track and Positioning --- */
-.range-slider-container {
-    position: relative;
-    width: 100%;
-    height: 30px;
-    display: flex;
-    align-items: center;
-}
-
-.range-slider-track {
-    position: absolute;
-    width: 100%;
-    height: 6px;
-    background: rgba(90, 101, 133, 0.4);
-    border-radius: 3px;
-    z-index: 1;
-}
-
-/* Absolute overlap layout for the dual controls */
-.range-input {
-    position: absolute;
-    width: 100%;
-    pointer-events: none; /* Allows pointer clicks to pass through the empty background areas */
-    z-index: 2;
-}
-
-/* Enable pointer events back only on the handles */
-.range-input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    pointer-events: auto; /* Re-enables clicking and dragging directly on the thumb */
-    height: 18px;
-    width: 18px;
-    border-radius: 50%;
-    background: var(--color-sec-light);
-    border: 2px solid var(--color-sec-dark);
-    cursor: pointer;
-    margin-top: -6px; /* Match standard track alignments */
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-    position: relative;
-    z-index: 3;
-    transition: background 0.1s ease, transform 0.1s ease;
-}
-
-.range-input::-webkit-slider-thumb:hover {
-    background: #ffffff;
-    transform: scale(1.1);
-}
-
-/* Duplicate thumb states for Firefox */
-.custom-slider::-moz-range-thumb {
-    height: 16px;
-    width: 16px;
-    border-radius: 50%;
-    background: var(--color-sec-light);
-    border: 2px solid var(--color-sec-dark);
-    cursor: pointer;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-}
-
-.range-input::-moz-range-thumb {
-    pointer-events: auto;
-    height: 16px;
-    width: 16px;
-    border-radius: 50%;
-    background: var(--color-sec-light);
-    border: 2px solid var(--color-sec-dark);
-    cursor: pointer;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
-}
-
-/* ==========================================================================
-   10. MODIFIED CUSTOM SLIDER & DOUBLE RANGE ADJUSTMENTS
-   ========================================================================== */
-
-/* Fix standard Single Slider track background (previously invisible) */
-.custom-slider::-webkit-slider-runnable-track {
-    width: 100%;
-    height: 6px;
-    background: rgba(90, 101, 133, 0.4); /* Uses lighter main color at 40% opacity */
-    border-radius: 3px;
-    border: none;
-}
-
-/* Fix standard Single Slider track background for Firefox */
-.custom-slider::-moz-range-track {
-    width: 100%;
-    height: 6px;
-    background: rgba(90, 101, 133, 0.4);
-    border-radius: 3px;
-    border: none;
-}
-
-/* Tooltip container */
-.tooltip {
-    position: relative;
-    display: inline-block;
-}
-
-/* Tooltip text */
-.tooltip .tooltip-text {
-    visibility: hidden;
-    width: 30rem;
-    background-color: var(--color-main-dark);
-    color: #fff;
-    padding: 5px;
-    border-radius: 6px;
-
-    /* Position the tooltip text */
-    position: absolute;
-    z-index: 1;
-    bottom: 125%;
-    left: -5%;
-    margin-left: -60px;
-
-    /* Fade in tooltip */
-    opacity: 0;
-    transition: opacity 0.3s;
-    box-shadow: 0 2px 3px var(--color-sec-light);
-}
-
-/* Tooltip arrow */
-.tooltip .tooltip-text::after {
-    content: "";
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    margin-left: -5px;
-    border-width: 5px;
-    border-style: solid;
-    border-color: var(--color-main-dark) transparent transparent transparent;
-}
-
-/* Show the tooltip text when you mouse over the tooltip container */
-.tooltip:hover .tooltip-text {
-    visibility: visible;
-    opacity: 1;
-}
-
-/* ==========================================================================
-   11. NATIVE <select> STYLING
-   Append to style.css. CSS only, no markup or JS changes needed:
-   every existing <select> picks this up automatically.
-   ========================================================================== */
-
-select {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    font-family: inherit;
-    font-size: 0.95rem;
-    color: #ffffff;
-    color-scheme: dark; /* dark popup list and scrollbar */
-    background-color: rgba(46, 52, 68, 0.6);
-    border: 1px solid var(--color-main-light);
-    border-radius: 6px;
-    padding: 0.75rem 2.75rem 0.75rem 1rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-
-    /* Chevron in --color-sec-light (#A5C9E2) */
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A5C9E2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.85rem center;
-    background-size: 18px 18px;
-}
-
-select:hover:not(:disabled) {
-    background-color: rgba(46, 52, 68, 0.85);
-    border-color: rgba(165, 201, 226, 0.5);
-}
-
-select:focus {
-    outline: none;
-    border-color: var(--color-sec-light);
-    box-shadow: 0 0 0 3px rgba(165, 201, 226, 0.15);
-}
-
-select:disabled {
-    background-color: rgba(46, 52, 68, 0.9);
-    border-color: rgba(90, 101, 133, 0.3);
-    color: var(--color-special-light);
-    cursor: not-allowed;
-    opacity: 0.7;
-}
-
-/* Placeholder look when an empty-value option is selected */
-select:has(option[value=""]:checked) {
-    color: var(--color-special-light);
-}
-
-/* Validation (only after the user has interacted) */
-select:user-invalid {
-    border-color: var(--status-red);
-}
-
-/* ---- Option list (browsers allow only colors/fonts here) ---- */
-select option {
-    background-color: var(--color-main-dark);
-    color: #ffffff;
-    padding: 0.5rem 0.75rem;
-}
-
-select option:hover,
-select option:focus {
-    background-color: var(--color-main-light);
-    color: #ffffff;
-}
-
-select option:checked {
-    background-color: var(--color-sec-dark);
-    color: #ffffff;
-}
-
-select option:disabled {
-    color: var(--color-special-light);
-    opacity: 0.5;
-}
-
-select option[value=""] {
-    color: var(--color-special-light);
-}
-
-select optgroup {
-    background-color: var(--color-main-dark);
-    color: var(--color-sec-light);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-style: normal;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-/* Optional: <option class="option-danger"> uses the highlight color */
-select option.option-danger:checked,
-select option.option-danger:hover {
-    background-color: var(--color-highlight);
-    color: #ffffff;
-}
-
-/* ---- Multi-select / listbox: no chevron ---- */
-select[multiple],
-select[size]:not([size="1"]) {
-    background-image: none;
-    padding: 0.35rem;
-    cursor: default;
-}
-
-select[multiple] option,
-select[size]:not([size="1"]) option {
-    border-radius: 4px;
-}
-
-.crossed-out {
-    --cross-color: var(--status-red);   /* use var(--color-highlight) for the darker red */
-    --cross-width: 2px;
-    --cross-gap: 3px;                   /* how far the circle sits outside the content */
-
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    aspect-ratio: 1;                    /* keeps the ring a circle, not an oval */
-}
-
-/* The ring */
-.crossed-out::before {
-    content: "";
-    position: absolute;
-    inset: calc(var(--cross-gap) * -1);
-    border: var(--cross-width) solid var(--cross-color);
-    border-radius: 50%;
-    pointer-events: none;
-}
-
-/* The slash, top-left to bottom-right */
-.crossed-out::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(100% + var(--cross-gap) * 2);
-    height: var(--cross-width);
-    background-color: var(--cross-color);
-    border-radius: var(--cross-width);
-    transform: translate(-50%, -50%) rotate(45deg);
-    pointer-events: none;
 }

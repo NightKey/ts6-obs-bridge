@@ -3,19 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Team Speak connector details</title>
+    <title>TeamSpeak connector details</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="widget-theme">
-    <div class="container">
-        <div class="header">
-            <h1>Channel Users</h1>
-            <div id="live-indicator" class="connected">Syncing</div>
-        </div>
+<body>
+    <div class="dashboard-container dashboard-container--widget">
+        <header class="dashboard-header">
+            <div class="header-row">
+                <h1>Channel Users</h1>
+                <div class="header-controls">
+                    <button type="button" id="refreshTSBtn" class="btn btn-secondary btn-icon"
+                            title="Reinitialize TeamSpeak" aria-label="Reinitialize TeamSpeak">&#x21BB;</button>
+                    <div id="live-indicator" class="connecting">connecting</div>
+                </div>
+            </div>
+        </header>
         <ul class="user-list" id="userList">
-            <div class="empty-state">Connecting to client data source...</div>
+            <li class="empty-state">Connecting to client data source...</li>
         </ul>
     </div>
+
+    <script src="/static/common.js" defer></script>
+    <script src="/static/api.js" defer></script>
     <script src="/static/teamspeak_updater.js" defer></script>
 </body>
 </html>

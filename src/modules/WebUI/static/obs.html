@@ -6,30 +6,52 @@
     <title>OBS Scene Monitor</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="widget-theme">
-
-    <div class="container">
-        <div class="header">
-            <h1>OBS Studio Scenes</h1>
-            <div class="header-controls">
-                <div class="queue-pill">
-                    Queue: <span id="queueCounter" class="queue-count queue-normal">0</span>
+<body>
+    <div class="dashboard-container dashboard-container--widget">
+        <header class="dashboard-header">
+            <div class="header-row">
+                <h1>OBS Studio Scenes</h1>
+                <div class="header-controls">
+                    <div class="queue-pill">
+                        Queue: <span id="queueCounter" class="queue-count queue-normal">0</span>
+                    </div>
+                    <button type="button" id="refreshObsBtn" class="btn btn-secondary btn-icon"
+                            title="Reinitialize OBS" aria-label="Reinitialize OBS">&#x21BB;</button>
+                    <div id="live-indicator" class="connecting">connecting</div>
                 </div>
-                <button id="refreshObsBtn" class="btn btn-secondary refresh-btn" title="Reinitialize OBS">
-                    &#x21BB;
-                </button>
-                <div id="live-indicator">Connected</div>
             </div>
             <div class="after-controls">
                 <label for="group-select">Current Group</label>
                 <select id="group-select"></select>
+                <button type="button" id="newGroup" class="btn btn-secondary btn-icon"
+                        title="Create a new group" aria-label="Create a new group">+</button>
             </div>
-        </div>
+        </header>
         <ul class="user-list" id="sceneList">
-            <div class="empty-state">Connecting to OBS backend data source...</div>
+            <li class="empty-state">Connecting to OBS backend data source...</li>
         </ul>
     </div>
 
+    <div id="groupPopup" class="popup-container hidden" role="dialog"
+         aria-modal="true" aria-labelledby="groupPopupTitle" aria-hidden="true">
+        <div class="popup-content">
+            <div class="popup-header">
+                <h3 id="groupPopupTitle" class="popup-title">New Group</h3>
+            </div>
+            <div class="form-group">
+                <label for="groupNameInput">Group name</label>
+                <input type="text" id="groupNameInput" class="form-input"
+                       maxlength="30" autocomplete="off" placeholder="Enter a group name">
+            </div>
+            <div class="connection-actions">
+                <button id="groupPopupOk" class="btn btn-primary" type="button">Ok</button>
+                <button id="groupPopupCancel" class="btn btn-secondary" type="button">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/common.js" defer></script>
+    <script src="/static/api.js" defer></script>
     <script src="/static/obs_updater.js" defer></script>
 </body>
 </html>
