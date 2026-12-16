@@ -16,12 +16,12 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Windows Build check
+      - name: Windows Build Check
         shell: cmd
         run: |
           call .\run_tests.bat
 
-      - name: Build Linux Executable
+      - name: Linux Build Check
         shell: cmd
         run: |
           docker build -t ts-obs-linux -f docker-test .
