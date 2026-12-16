@@ -2,7 +2,7 @@
 
 function yes_or_no
   while true
-    read -P "$argv [Y]/n: " yn
+    read -n 1 -P "$argv [Y]/n: " yn
     switch $yn
       case Y y yes ''
         return 0
