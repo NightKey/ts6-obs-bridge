@@ -5,4 +5,4 @@ echo "Upgrading dependencies"
 python -m pip install -r dependencies.txt --upgrade
 
 python test/main.py
-pytest test/
+pytest -s test/

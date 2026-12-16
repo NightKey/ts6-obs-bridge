@@ -44,7 +44,7 @@ def make_settings(**overrides) -> Settings:
             ip="10.0.0.5",
             port=25639,
             api="ts-api-key",
-            user_mute_behavior=0,
+            user_mute_behavior=False,
         ),
         obs=OBSSettings(
             ip="10.0.0.6",
@@ -53,7 +53,7 @@ def make_settings(**overrides) -> Settings:
             low_blink_interval=2,
             high_blink_interval=7,
             blink_time=150,
-            blink_enabled=1,
+            blink_enabled=True,
         ),
         autoconnect=1,
         host="0.0.0.0",
@@ -77,6 +77,7 @@ def assert_settings_equal(actual: Settings, expected: Settings) -> None:
     assert actual.teamspeak.port == expected.teamspeak.port
     assert actual.teamspeak.api == expected.teamspeak.api
     assert actual.teamspeak.user_mute_behavior == expected.teamspeak.user_mute_behavior
+    assert actual.teamspeak == expected.teamspeak
 
     assert actual.obs.ip == expected.obs.ip
     assert actual.obs.port == expected.obs.port
@@ -85,13 +86,14 @@ def assert_settings_equal(actual: Settings, expected: Settings) -> None:
     assert actual.obs.high_blink_interval == expected.obs.high_blink_interval
     assert actual.obs.blink_time == expected.obs.blink_time
     assert actual.obs.blink_enabled == expected.obs.blink_enabled
+    assert actual.obs == expected.obs
 
 
 def create_database(loop, data_path: Path) -> TestableDatabase:
     return loop.run_until_complete(
         TestableDatabase.create(
             logger=Logger(
-                log_to_console=False,
+                log_disabled=True,
                 level=LEVEL.INFO,
                 max_caller_chain_size=5,
                 max_logfile_lifetime=2,
@@ -159,19 +161,23 @@ def database(loop, data_path, tmp_path):
 # --------------------------------------------------------------------------- #
 
 def test_fresh_database_has_expected_tables(loop, database):
+    print("[test_fresh_database_has_expected_tables] Start")
     rows = loop.run_until_complete(
         database.fetch_all("SELECT name FROM sqlite_master WHERE type = 'table'")
     )
     tables = {row[0] for row in rows}
     assert {"general_settings", "teamspeak_settings", "obs_settings"} <= tables
     assert "settings" not in tables  # the old combined table must not exist
+    print("[test_fresh_database_has_expected_tables] End")
 
 
 def test_fresh_database_has_no_settings(loop, database):
+    print("[test_fresh_database_has_no_settings] Start")
     assert loop.run_until_complete(database.get_settings()) is None
     for table in ("general_settings", "teamspeak_settings", "obs_settings"):
         rows = loop.run_until_complete(database.fetch_all(f"SELECT COUNT(*) FROM {table}"))
         assert rows[0][0] == 0, f"{table} should start empty"
+    print("[test_fresh_database_has_no_settings] End")
 
 
 # --------------------------------------------------------------------------- #
@@ -179,10 +185,13 @@ def test_fresh_database_has_no_settings(loop, database):
 # --------------------------------------------------------------------------- #
 
 def test_upsert_returns_true(loop, database):
+    print("[test_upsert_returns_true] Start")
     assert loop.run_until_complete(database.upsert_settings(make_settings())) is True
+    print("[test_upsert_returns_true] End")
 
 
 def test_upsert_then_get_round_trip(loop, database):
+    print("[test_upsert_then_get_round_trip] Start")
     expected = make_settings()
     loop.run_until_complete(database.upsert_settings(expected))
 
@@ -190,9 +199,11 @@ def test_upsert_then_get_round_trip(loop, database):
 
     assert actual is not None
     assert_settings_equal(actual, expected)
+    print("[test_upsert_then_get_round_trip] End")
 
 
 def test_upsert_overwrites_instead_of_adding_rows(loop, database):
+    print("[test_upsert_overwrites_instead_of_adding_rows] Start")
     first = make_settings()
     second = make_settings(
         teamspeak=TeamSpeakSettings(
@@ -224,9 +235,11 @@ def test_upsert_overwrites_instead_of_adding_rows(loop, database):
     for table in ("general_settings", "teamspeak_settings", "obs_settings"):
         rows = loop.run_until_complete(database.fetch_all(f"SELECT COUNT(*) FROM {table}"))
         assert rows[0][0] == 1, f"{table} should contain exactly one row"
+    print("[test_upsert_overwrites_instead_of_adding_rows] End")
 
 
 def test_upsert_is_idempotent(loop, database):
+    print("[test_upsert_is_idempotent] Start")
     settings = make_settings()
     for _ in range(3):
         assert loop.run_until_complete(database.upsert_settings(settings)) is True
@@ -234,10 +247,12 @@ def test_upsert_is_idempotent(loop, database):
     actual = loop.run_until_complete(database.get_settings())
     assert actual is not None
     assert_settings_equal(actual, settings)
+    print("[test_upsert_is_idempotent] End")
 
 
 @pytest.mark.parametrize("missing", ["teamspeak", "obs"])
 def test_upsert_returns_false_if_a_section_is_missing(loop, database, missing):
+    print("[test_upsert_returns_false_if_a_section_is_missing] Start")
     settings = make_settings(**{missing: None})
 
     assert loop.run_until_complete(database.upsert_settings(settings)) is False
@@ -246,9 +261,11 @@ def test_upsert_returns_false_if_a_section_is_missing(loop, database, missing):
     for table in ("general_settings", "teamspeak_settings", "obs_settings"):
         rows = loop.run_until_complete(database.fetch_all(f"SELECT COUNT(*) FROM {table}"))
         assert rows[0][0] == 0, f"{table} should still be empty"
+    print("[test_upsert_returns_false_if_a_section_is_missing] End")
 
 
 def test_each_table_receives_its_own_values(loop, database):
+    print("[test_each_table_receives_its_own_values] Start")
     """Checks the split itself: every value ends up in the correct table."""
     loop.run_until_complete(database.upsert_settings(make_settings()))
 
@@ -267,6 +284,7 @@ def test_each_table_receives_its_own_values(loop, database):
     assert tuple(general) == (1, "0.0.0.0", 54321, 1, 1)
     assert tuple(teamspeak) == ("10.0.0.5", 25639, "ts-api-key", 0)
     assert tuple(obs) == ("10.0.0.6", 4456, "obs-secret", 2, 7, 150, 1)
+    print("[test_each_table_receives_its_own_values] End")
 
 
 # --------------------------------------------------------------------------- #
@@ -274,6 +292,7 @@ def test_each_table_receives_its_own_values(loop, database):
 # --------------------------------------------------------------------------- #
 
 def test_get_settings_returns_none_if_a_table_is_empty(loop, database):
+    print("[test_get_settings_returns_none_if_a_table_is_empty] Start")
     # Only general_settings has a row; teamspeak and obs are empty.
     loop.run_until_complete(database.execute_and_commit(
         "INSERT INTO general_settings (id) VALUES (1)"
@@ -284,9 +303,11 @@ def test_get_settings_returns_none_if_a_table_is_empty(loop, database):
     assert rows[0][0] == 1
 
     assert loop.run_until_complete(database.get_settings()) is None
+    print("[test_get_settings_returns_none_if_a_table_is_empty] End")
 
 
 def test_get_settings_returns_row_with_lowest_id(loop, database):
+    print("[test_get_settings_returns_row_with_lowest_id] Start")
     expected = make_settings()
     loop.run_until_complete(database.upsert_settings(expected))  # stored with id 1
 
@@ -305,9 +326,11 @@ def test_get_settings_returns_row_with_lowest_id(loop, database):
 
     assert actual is not None
     assert_settings_equal(actual, expected)
+    print("[test_get_settings_returns_row_with_lowest_id] End")
 
 
 def test_column_defaults_are_applied(loop, database):
+    print("[test_column_defaults_are_applied] Start")
     """Inserting only the required columns must produce the schema defaults."""
     for sql in (
             "INSERT INTO general_settings (id) VALUES (1)",
@@ -329,6 +352,7 @@ def test_column_defaults_are_applied(loop, database):
     assert actual.obs.high_blink_interval == 0
     assert actual.obs.blink_time == 0
     assert actual.obs.blink_enabled == 0
+    print("[test_column_defaults_are_applied] End")
 
 
 # --------------------------------------------------------------------------- #
@@ -336,6 +360,7 @@ def test_column_defaults_are_applied(loop, database):
 # --------------------------------------------------------------------------- #
 
 def test_settings_persist_across_instances(loop, data_path, tmp_path):
+    print("[test_settings_persist_across_instances] Start")
     expected = make_settings()
 
     first = create_database(loop, data_path)
@@ -350,3 +375,4 @@ def test_settings_persist_across_instances(loop, data_path, tmp_path):
         assert_settings_equal(actual, expected)
     finally:
         loop.run_until_complete(close_database(second))
+    print("[test_settings_persist_across_instances] End")
