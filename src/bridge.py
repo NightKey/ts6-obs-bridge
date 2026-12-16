@@ -38,9 +38,6 @@ class Bridge:
     version: str
     stop_event: asyncio.Event = asyncio.Event()
     closed: bool = False
-    teamspeak_thread: Thread = None
-    obs_thread: Thread = None
-    web_ui_thread: Thread = None
 
     def __init__(self, logger: Logger, version: str):
         loop = asyncio.new_event_loop()
@@ -288,7 +285,7 @@ class Bridge:
     @async_log_wrapped
     async def update_settings(self, data: Settings) -> None:
         if await self.database.upsert_settings(data):
-            if self.settings is None:
+            if self.settings.is_empty():
                 self.settings = data
                 return
             (reconnect_teamspeak, reconnect_obs) = self.settings.which_changed(data)

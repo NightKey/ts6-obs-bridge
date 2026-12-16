@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any
 
 
 @dataclass
@@ -12,8 +12,8 @@ class OBSSettings:
     blink_time: int
     blink_enabled: bool
 
-    def __ne__(self, other: Optional['OBSSettings']) -> bool:
-        if other is None: return True
+    def __ne__(self, other: Any) -> bool:
+        if other is None or not isinstance(other, OBSSettings): return True
         return (
             self.ip != other.ip or
             self.port != other.port or

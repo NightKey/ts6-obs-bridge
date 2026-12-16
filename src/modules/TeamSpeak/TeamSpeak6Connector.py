@@ -181,7 +181,7 @@ class TeamSpeak6Connector(BaseConnector):
         if message["clientId"] != self.user.id: return
         del self.user
         for _, clientInfo in self.user_client_info_map.items():
-            self.user_status_changed_callback(clientInfo.name, UserStatus.Left)
+            await self.user_status_changed_callback(clientInfo.name, UserStatus.Left)
         self.user_client_info_map.clear()
         self.logger.debug(f"User disconnected")
 

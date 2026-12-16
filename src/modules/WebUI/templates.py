@@ -1,1 +1,0 @@
-index = "PATH|./templates/index.html"

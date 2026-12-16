@@ -14,7 +14,7 @@ class Database(DBManager):
     @DBManager.async_timed
     @DBManager.fail_with_exception
     async def migrate_db(self, current: Version, target: Version) -> bool:
-        if self.db is None: raise Exception("Database not initialized")
+        if self.__db__ is None: raise Exception("Database not initialized")
         self.keep_versioned_backup()
         version = current
         while version != target:

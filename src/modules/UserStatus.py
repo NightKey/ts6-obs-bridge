@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Any
 
 
 class UserStatus(Enum):
@@ -10,11 +11,11 @@ class UserStatus(Enum):
     Blinking = "blinking"
     Left = "left"
 
-    def __eq__(self, other):
+    def __eq__(self, other: Any) -> bool:
         if not isinstance(other, UserStatus): return False
         return self.name == other.name
 
-    def __ne__(self, other):
+    def __ne__(self, other: Any):
         return not self == other
 
     def __hash__(self):

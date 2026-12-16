@@ -1,11 +1,10 @@
 from typing import Callable, Tuple, Coroutine, Any, cast, List
 
 from smdb_logger import Logger
-from smdb_web_server import HTMLServer, UrlData, Protocol, KnownError, ResponseCode
+from smdb_web_server import HTMLServer, UrlData, Protocol, KnownError, DirectoryWalker
 from json import loads, dumps
 from os import path
 
-from . import templates, static
 from .. import TeamSpeakException, Settings, OBSException
 
 
@@ -105,7 +104,7 @@ class WebUI:
         self.server.add_url_rule("/connect_obs", self.connect_obs, Protocol.Post)
         self.server.add_url_rule("/connect_teamspeak", self.connect_teamspeak, Protocol.Post)
         self.server.add_url_rule("/stop_all", self.stop_all, Protocol.Post)
-        # Teamspeak
+        # TeamSpeak
         self.server.add_url_rule("/teamspeak", self.teamspeak)
         self.server.add_url_rule("/teamspeak_user_map", self.ts_user_map, disable_cache=True)
         self.server.add_url_rule("/teamspeak_re_init", self.ts_re_init, Protocol.Post)
@@ -124,7 +123,9 @@ class WebUI:
 
 
     def start(self) -> None:
-        self.server.serve_forever_threaded(templates=templates.__dict__, static=static.__dict__)
+        base_path = path.dirname(path.abspath(__file__))
+        walker = DirectoryWalker(base_path)
+        self.server.serve_forever_threaded(templates=walker.load_path(path.join(base_path, "templates")), static=walker.load_path(path.join(base_path, "static")))
 
     def index(self, _) -> str:
         return self.server.render_template_file(name="index.html", page_title=f"Stream Control Panel v{self.version}")
@@ -177,8 +178,6 @@ class WebUI:
 
     def get_settings(self, _: UrlData) -> str:
         settings = self.get_settings_callback()
-        if settings is None:
-            return "{}"
         return dumps(settings.to_json())
 
     def get_state(self, _: UrlData) -> str:

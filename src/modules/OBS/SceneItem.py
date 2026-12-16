@@ -12,7 +12,7 @@ class SceneItem:
     itemName: str
     actual_name: str
     enabled: bool
-    alert_on_blinking_callback: Callable[..., None] = field(default=None)
+    alert_on_blinking_callback: Callable[..., None] | None = field(default=None)
     enable_change: datetime = field(default_factory=datetime.now)
     sub_items: Dict[str, Dict[UserStatus, 'SceneItem']] = field(default_factory=dict)
     current_group_name: str = field(default="default")

@@ -14,6 +14,9 @@ class Settings:
     speak_start_animation_enabled: bool = field(default=False)
     speak_end_animation_enabled: bool = field(default=False)
 
+    def is_empty(self) -> bool:
+        return self.teamspeak is None or self.obs is None
+
     @staticmethod
     def from_json(json: Dict[str, Any]) -> 'Settings':
         teamspeak_settings = TeamSpeakSettings(
