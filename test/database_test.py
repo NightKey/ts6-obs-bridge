@@ -73,20 +73,22 @@ def assert_settings_equal(actual: Settings, expected: Settings) -> None:
     assert actual.speak_start_animation_enabled == expected.speak_start_animation_enabled
     assert actual.speak_end_animation_enabled == expected.speak_end_animation_enabled
 
-    assert actual.teamspeak.ip == expected.teamspeak.ip
-    assert actual.teamspeak.port == expected.teamspeak.port
-    assert actual.teamspeak.api == expected.teamspeak.api
-    assert actual.teamspeak.user_mute_behavior == expected.teamspeak.user_mute_behavior
     assert actual.teamspeak == expected.teamspeak
+    if actual.teamspeak is not None and expected.teamspeak is not None:
+        assert actual.teamspeak.ip == expected.teamspeak.ip
+        assert actual.teamspeak.port == expected.teamspeak.port
+        assert actual.teamspeak.api == expected.teamspeak.api
+        assert actual.teamspeak.user_mute_behavior == expected.teamspeak.user_mute_behavior
 
-    assert actual.obs.ip == expected.obs.ip
-    assert actual.obs.port == expected.obs.port
-    assert actual.obs.password == expected.obs.password
-    assert actual.obs.low_blink_interval == expected.obs.low_blink_interval
-    assert actual.obs.high_blink_interval == expected.obs.high_blink_interval
-    assert actual.obs.blink_time == expected.obs.blink_time
-    assert actual.obs.blink_enabled == expected.obs.blink_enabled
     assert actual.obs == expected.obs
+    if actual.obs is not None and expected.obs is not None:
+        assert actual.obs.ip == expected.obs.ip
+        assert actual.obs.port == expected.obs.port
+        assert actual.obs.password == expected.obs.password
+        assert actual.obs.low_blink_interval == expected.obs.low_blink_interval
+        assert actual.obs.high_blink_interval == expected.obs.high_blink_interval
+        assert actual.obs.blink_time == expected.obs.blink_time
+        assert actual.obs.blink_enabled == expected.obs.blink_enabled
 
 
 def create_database(loop, data_path: Path) -> TestableDatabase:
@@ -207,7 +209,7 @@ def test_upsert_overwrites_instead_of_adding_rows(loop, database):
     first = make_settings()
     second = make_settings(
         teamspeak=TeamSpeakSettings(
-            ip="192.168.1.10", port=1111, api="new-key", user_mute_behavior=1
+            ip="192.168.1.10", port=1111, api="new-key", user_mute_behavior=True
         ),
         obs=OBSSettings(
             ip="192.168.1.11",
@@ -216,7 +218,7 @@ def test_upsert_overwrites_instead_of_adding_rows(loop, database):
             low_blink_interval=0,
             high_blink_interval=0,
             blink_time=0,
-            blink_enabled=0,
+            blink_enabled=False,
         ),
         autoconnect=0,
         host="127.0.0.1",
@@ -347,7 +349,9 @@ def test_column_defaults_are_applied(loop, database):
     assert actual.port == 12345
     assert actual.speak_start_animation_enabled == 0
     assert actual.speak_end_animation_enabled == 0
+    assert actual.teamspeak is not None
     assert actual.teamspeak.user_mute_behavior == 1
+    assert actual.obs is not None
     assert actual.obs.low_blink_interval == 0
     assert actual.obs.high_blink_interval == 0
     assert actual.obs.blink_time == 0

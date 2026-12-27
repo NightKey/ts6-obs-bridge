@@ -150,9 +150,9 @@ class Bridge:
         self.logger.debug("Updating settings")
         await self.update_settings(self.settings)
         self.logger.trace("Creating delayed restart task")
-        Thread(target=self.delayed_UI_restart, name="Delayed UI restart").start()
+        Thread(target=self.delayed_ui_restart, name="Delayed UI restart").start()
 
-    def delayed_UI_restart(self) -> None:
+    def delayed_ui_restart(self) -> None:
         self.web_ui.close()
         time.sleep(1)
         self.init_webui()

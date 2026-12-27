@@ -47,7 +47,7 @@ class TeamSpeak6Connector(BaseConnector):
         self.stopped.set()
 
     def evaluate_client_info(self, client_info: ClientInfo | None, user_channel: int | None = None) -> UserStatus | None:
-        if client_info is None or client_info.name is None: return None
+        if client_info is None: return None
         if user_channel is None: user_channel = self.user.channel_id
         if user_channel != client_info.channel_id: return UserStatus.Left
         if client_info.is_muted: return UserStatus.Left if self.user_mute_behavior else UserStatus.Muted
@@ -84,7 +84,7 @@ class TeamSpeak6Connector(BaseConnector):
     async def connect(self, settings: TeamSpeakSettings) -> bool:
         self.stop_event.clear()
         self.user_mute_behavior = settings.user_mute_behavior
-        self.logger.info("Connecting ot teamspeak")
+        self.logger.info("Connecting ot team speak")
         auth_request = {
             "type": "auth",
             "payload": {
@@ -134,11 +134,14 @@ class TeamSpeak6Connector(BaseConnector):
 
     @async_wrapped
     async def __cleanup(self) -> None:
-        self.logger.info("Cleanup")
-        await self.websocket.close()
-        self.user_client_info_map.clear()
-        self.websocket = None
-        self.stopped.set()
+        try:
+            if self.websocket is None:return
+            self.logger.info("Cleanup")
+            await self.websocket.close()
+            self.user_client_info_map.clear()
+        finally:
+            self.websocket = None
+            self.stopped.set()
 
     @async_wrapped
     async def retrieve_loop(self) -> None:
@@ -316,9 +319,13 @@ class TeamSpeak6Connector(BaseConnector):
             user_status = self.evaluate_client_info(user) if not status else UserStatus.Muted
             await self.user_state_changed(user.name, user_status)
 
+    def name_or_none(self, client_info: ClientInfo) -> str | None:
+        value = self.evaluate_client_info(client_info)
+        return value.name if value is not None else None
+
     def get_user_map(self) -> dict:
         return {
             "client_connected": self.is_connected,
             "channel_connected": hasattr(self, "user"),
-            "users": [{"id":x.id, "name":x.name, "status":self.evaluate_client_info(x).name if x.name is not None else None} for x in self.user_client_info_map.values()]
+            "users": [{"id":x.id, "name":x.name, "status":self.name_or_none(x)} for x in self.user_client_info_map.values()]
         }

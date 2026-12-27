@@ -103,7 +103,7 @@ class OBSConnector(BaseConnector):
     @async_wrapped
     async def retrieve_loop(self):
         self.logger.debug("Starting retrieve loop")
-        while not self.stopped.is_set():
+        while not self.stopped.is_set() and self.websocket is not None:
             try:
                 async with timeout(0.5):
                     message = await self.websocket.recv()
@@ -112,8 +112,8 @@ class OBSConnector(BaseConnector):
             except TimeoutError:
                 continue
             except ConnectionClosedOK as cco:
-                if cco.rcvd.code == CloseCode.NORMAL_CLOSURE: break
-                self.logger.warning(f"OBS Closed the connection without error ({cco.rcvd})")
+                if cco.rcvd is not None and cco.rcvd.code == CloseCode.NORMAL_CLOSURE: break
+                self.logger.warning(f"OBS Closed the connection without error. Reason: {cco.rcvd.reason if cco.rcvd else 'not given'}")
                 self.failed = True
                 self.stop_event.set()
                 self.stopped.set()
@@ -126,17 +126,18 @@ class OBSConnector(BaseConnector):
 
     @async_wrapped
     async def get_message(self, required_op_code: OpCode) -> dict:
-        message = await self.message_queue.get()
-        if not message:
+        try:
+            message = await self.message_queue.get()
+            if not message:
+                raise OBSException("Empty response retrieved, incorrect password")
+            response = loads(message)
+            if response['op'] != required_op_code.value:
+                raise OBSException(f"Response identifier {response['op']} is not valid {required_op_code.value}")
+            return response
+        except OBSException as ex:
             await self.websocket.close()
             self.websocket = None
-            raise OBSException("Empty response retrieved, incorrect password")
-        response = loads(message)
-        if response['op'] != required_op_code.value:
-            await self.websocket.close()
-            self.websocket = None
-            raise OBSException(f"Response identifier {response['op']} is not valid {required_op_code.value}")
-        return response
+            raise ex
 
     @async_wrapped
     async def connect(self, settings: OBSSettings) -> bool:
@@ -176,8 +177,9 @@ class OBSConnector(BaseConnector):
         response = await self.get_message(OpCode.Identified)
         self.logger.trace(f"Identify response: {response}")
         if response['d'].get('negotiatedRpcVersion') != 1:
-            await self.websocket.close()
-            self.websocket = None
+            if self.websocket is not None: #It cannot be None here, but the IDE can't know that
+                await self.websocket.close()
+                self.websocket = None
             raise OBSException("Bad RpcVersion")
 
         self.logger.debug(f"OBS Connected. Requested states: {[user + '-' + state.name for user, state in self.requested_states.items()]}")
@@ -203,10 +205,11 @@ class OBSConnector(BaseConnector):
     @async_wrapped
     async def __cleanup(self) -> None:
         self.logger.info("Cleanup")
-        await self.websocket.close()
         for task in self.blinking_tasks.values():
             task.cancel()
-        self.websocket = None
+        if self.websocket is not None: #Same here, should not be None, but IDE can't know that
+            await self.websocket.close()
+            self.websocket = None
         self.user_scenes.clear()
         self.watchdog_loop_task = None
         self.stopped.set()
@@ -351,9 +354,6 @@ class OBSConnector(BaseConnector):
 
     @async_wrapped
     async def blinking_task(self, user: str) -> None:
-        if self.blink_time is None or self.low_blinking_interval is None or self.high_blinking_interval is None:
-            self.logger.trace(f"Tried to create blinking task for {user} when some blinking values are None")
-            return
         self.logger.debug(f"Creating blinking task for {user}")
         while not self.stop_event.is_set():
             sleep_between_blinks = random.randint(self.low_blinking_interval, self.high_blinking_interval) / 1000
@@ -465,7 +465,7 @@ class OBSConnector(BaseConnector):
     async def delete_scenes(self, scene_item_ids: List[int], scene_name: str, exception: Exception | None = None) -> None:
         """
         :param scene_item_ids: List of scene item ids to be deleted
-        :param scene_name: Ma,e pf scene the ids are contained in
+        :param scene_name: Name pf scene the ids are contained in
         :param exception:
         :return:
         """
@@ -502,7 +502,6 @@ class OBSConnector(BaseConnector):
     async def create_new_scene(self) -> None:
         """
         Creates a new scene with for the user and saves it.
-        :param user_name: The name of the user
         """
         new_scene_name = f"ts6-obs-{self.create_event.target_user}"
         self.logger.info(f"Creating new scene {new_scene_name} for user {self.create_event.target_user}")
@@ -686,8 +685,8 @@ class OBSConnector(BaseConnector):
 
     async def apply_old_transformations(self, selected_user_scene_items: dict[UserStatus, SceneItem], old_name_to_id_and_new_name_map: Dict[str, Tuple[int, str]], scene_name: str) -> None:
         """
-        Copies the original transformations to the new scene items
-        :param selected_user_scene_items: scene items to copy from
+        Copies the original transformations to the new items
+        :param selected_user_scene_items: Scene items to use as base
         :param old_name_to_id_and_new_name_map: Mapping for the original name to (new id, new name)
         :param scene_name: The scene name (contains username)
         """
@@ -741,7 +740,7 @@ class OBSConnector(BaseConnector):
         Prepares the getSceneTransform request
         :param scene_item_container: The scene items to use
         :param scene_name: The scene name (contains username)
-        :return: (List of request data, Request Id to name map)
+        :return: (List of request data, Request ID to name map)
         """
         self.logger.info("Preparing get scene transformation requests")
         result = []
