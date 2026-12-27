@@ -6,8 +6,8 @@ const TEAMSPEAK_URL = '/teamspeak';
 const OBS_URL = '/obs';
 
 const SERVICES = {
-    teamspeak: { marker: 'ts_status', connectButton: 'btnConnectTS', stateKey: 'teamspeak_connected', connected: false },
-    obs: { marker: 'obs_status', connectButton: 'btnConnectOBS', stateKey: 'OBS_connected', connected: false }
+    teamspeak: { marker: 'ts_status', connectButton: 'btnConnectTS', stateKey: 'teamspeak_connected', connected: false, pending: false, version: 0 },
+    obs: { marker: 'obs_status', connectButton: 'btnConnectOBS', stateKey: 'OBS_connected', connected: false, pending: false, version: 0 }
 };
 
 const STATUS_LABELS = {
@@ -213,6 +213,8 @@ function setServiceStatus(service, status) {
 
 // Polled every STATE_POLL_MS
 async function checkConnectionState() {
+    // Remember the versions, so an answer older than a connect result can be ignored
+    const versions = new Map(Object.values(SERVICES).map((service) => [service, service.version]));
     const state = await apiFetch('state', {}, 'silent');
 
     if (!state) {
@@ -228,6 +230,8 @@ async function checkConnectionState() {
     for (const service of Object.values(SERVICES)) {
         const isConnected = state[service.stateKey];
         if (isConnected === undefined) continue;
+        // A connect call is still running, or finished after this poll was sent
+        if (service.pending || service.version !== versions.get(service)) continue;
 
         // While settling after an action, only react to real changes
         if (settlePolls === 0 || service.connected !== isConnected) {
@@ -258,29 +262,64 @@ function warnTeamSpeakAuth() {
     }
 }
 
+// The connect calls answer true (connected) or false (failed).
+// apiPost answers null if the request itself failed, and has then already shown a popup.
+async function requestConnection(services, endpoint, buttonId, failureMessage) {
+    services.forEach((service) => {
+        service.pending = true;
+        setServiceStatus(service, 'connecting');
+    });
+
+    let result = null;
+    try {
+        let temp = await apiPost(endpoint, undefined, { button: buttonId });
+        result = temp.connected;
+    } catch (error) {
+        console.error(error);
+        showError(failureMessage, 'Connection failed', true);
+    } finally {
+        services.forEach((service) => {
+            service.pending = false;
+            service.version++;
+        });
+    }
+
+    if (result === false) showError(failureMessage, 'Connection failed', true, FAST_ERROR_POPUP_AUTO_HIDE_MS);
+    return result;
+}
+
+async function connectService(service, endpoint, name) {
+    if (service.connected || service.pending) return;
+
+    const result = await requestConnection([service], endpoint, service.connectButton, `Could not connect to ${name}.`);
+    service.connected = result === true;
+    setServiceStatus(service, service.connected ? 'connected' : 'disconnected');
+
+    // Fetch the TeamSpeak API token that was created during authorization
+    if (service === SERVICES.teamspeak && service.connected && $('teamspeak_api').value === '') {
+        await loadSettings();
+    }
+}
+
+function connectToTeamspeak() {
+    if (!SERVICES.teamspeak.connected) warnTeamSpeakAuth();
+    return connectService(SERVICES.teamspeak, 'connect_teamspeak', 'TeamSpeak');
+}
+
+function connectToOBS() {
+    return connectService(SERVICES.obs, 'connect_obs', 'OBS');
+}
+
 async function connectAllConnections() {
-    Object.values(SERVICES).forEach((service) => setServiceStatus(service, 'connecting'));
-    await apiPost('connect_all', undefined, { button: 'btnConnectAll' });
-    await refreshStateAfterAction();
-}
+    const services = Object.values(SERVICES);
+    if (services.some((service) => service.pending)) return;
 
-async function connectToTeamspeak() {
-    const service = SERVICES.teamspeak;
-    if (service.connected) return;
+    await requestConnection(services, 'connect_all', 'btnConnectAll', '');
 
-    warnTeamSpeakAuth();
-    setServiceStatus(service, 'connecting');
-    await apiPost('connect_teamspeak', undefined, { button: service.connectButton });
-    await refreshStateAfterAction();
-}
-
-async function connectToOBS() {
-    const service = SERVICES.obs;
-    if (service.connected) return;
-
-    setServiceStatus(service, 'connecting');
-    await apiPost('connect_obs', undefined, { button: service.connectButton });
-    await refreshStateAfterAction();
+    // One service may have connected while the other failed, so ask the server
+    services.forEach((service) => setServiceStatus(service, service.connected ? 'connected' : 'disconnected'));
+    settlePolls = 0;
+    await checkConnectionState();
 }
 
 async function stopAllConnections() {

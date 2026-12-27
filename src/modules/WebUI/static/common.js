@@ -17,7 +17,8 @@ function escapeHTML(value) {
    Error popup
    The markup is created on demand, so pages don't need to include it.
    ========================================================================== */
-const ERROR_POPUP_AUTO_HIDE_MS = 10000;
+const ERROR_POPUP_AUTO_HIDE_MS = 5000;
+const FAST_ERROR_POPUP_AUTO_HIDE_MS = 1000;
 let errorPopupTimer = null;
 
 function ensureErrorPopup() {
@@ -48,7 +49,7 @@ function ensureErrorPopup() {
     return popup;
 }
 
-function showError(message, title = 'Error', temporary = false) {
+function showError(message, title = 'Error', temporary = false, timeout = ERROR_POPUP_AUTO_HIDE_MS) {
     const popup = ensureErrorPopup();
     popup.querySelector('#errorPopupTitle').textContent = title;
     popup.querySelector('#errorMessage').textContent = message;
@@ -56,7 +57,7 @@ function showError(message, title = 'Error', temporary = false) {
 
     clearTimeout(errorPopupTimer);
     if (temporary) {
-        errorPopupTimer = setTimeout(hideError, ERROR_POPUP_AUTO_HIDE_MS);
+        errorPopupTimer = setTimeout(hideError, timeout);
     }
 }
 
