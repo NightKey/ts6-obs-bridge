@@ -170,18 +170,26 @@ class Bridge:
         self.logger.info("Connecting to TeamSpeak")
         if self.settings.teamspeak is None: return False
         if self.team_speak_6_connector.is_connected: return True
-        if self.settings.teamspeak.api is None or self.settings.teamspeak.api == "":
+        if self.settings.teamspeak.api == "":
             auth = await self.team_speak_6_connector.request_auth(self.settings.teamspeak)
             self.settings.teamspeak.api = auth
             await self.update_settings(self.settings)
-        return await self.team_speak_6_connector.connect(self.settings.teamspeak)
+        try:
+            return await self.team_speak_6_connector.connect(self.settings.teamspeak)
+        except OSError:
+            self.logger.info("Connecting to TeamSpeak failed")
+            return False
 
     @async_log_wrapped
     async def connect_to_obs(self) -> bool:
         self.logger.info("Connecting to OBS")
         if self.settings.obs is None: return False
         if self.obs_connector.is_connected: return True
-        return await  self.obs_connector.connect(self.settings.obs)
+        try:
+            return await  self.obs_connector.connect(self.settings.obs)
+        except OSError:
+            self.logger.info("Connecting to OBS failed")
+            return False
 
     @async_log_wrapped
     async def re_init_obs(self) -> None:
@@ -194,6 +202,7 @@ class Bridge:
         self.logger.trace(f"Current settings: {self.settings}")
         if self.settings and self.settings.autoconnect:
             Thread(target=self.autoconnect, name="Auto connect loop").start()
+        # noinspection HttpUrlsUsage
         self.logger.info(f"Serving webUI at http://{self.settings.host}:{self.settings.port}")
         self.web_ui.start()
         show_open_calls(self.logger.trace)
