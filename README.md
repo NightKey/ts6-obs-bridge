@@ -1,3 +1,6 @@
+[![Build Cross-Platform Releases](https://github.com/NightKey/ts6-obs-bridge/actions/workflows/release.yml/badge.svg?branch=stable)](https://github.com/NightKey/ts6-obs-bridge/actions/workflows/release.yml "Stable release")
+[![Build Cross-Platform Releases](https://github.com/NightKey/ts6-obs-bridge/actions/workflows/release.yml/badge.svg?branch=beta)](https://github.com/NightKey/ts6-obs-bridge/actions/workflows/release.yml "Beta release")
+
 # Team Speak 6 - OBS Bridge
 This is a Utility created for a streamer friend.
 When a user that you have everything already set up for in OBS, joins or leaves the Team Speak channel, the icons will behave as expected.
